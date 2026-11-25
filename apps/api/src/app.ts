@@ -1,0 +1,11 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { env } from "./core/env";
+import { healthRoutes } from "./modules/health";
+
+// Assemblage des modules : une ligne `app.route` par module.
+export const app = new Hono();
+
+app.use("*", cors({ origin: env.CORS_ORIGIN }));
+
+app.route("/health", healthRoutes);
