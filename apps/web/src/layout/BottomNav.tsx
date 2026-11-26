@@ -1,13 +1,15 @@
 import { NavLink } from "react-router-dom";
 import { motion } from "motion/react";
-import { navItems } from "../app/navigation";
+import { navItemsFor } from "../app/navigation";
+import { useUser } from "../features/auth";
 import { navPillSpring, navPillStyle } from "./navPill";
 
 // Barre du bas (téléphone) : seuls les menus marqués mobile: true y figurent.
 export function BottomNav() {
+  const user = useUser();
   return (
     <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-20 flex gap-1 border-t border-border bg-surface/90 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
-      {navItems
+      {navItemsFor(user.role)
         .filter((item) => item.mobile)
         .map(({ to, label, shortLabel, icon: Icon }) => (
           <NavLink

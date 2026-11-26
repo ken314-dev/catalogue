@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import { AppShell } from "../layout/AppShell";
+import { LoginPage, RequireAuth, RequireRole } from "../features/auth";
 import { HomePage } from "../features/home";
 import { LibraryPage } from "../features/library";
 import { SearchPage } from "../features/search";
@@ -11,14 +12,25 @@ import { AdminPage } from "../features/admin";
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<HomePage />} />
-        <Route path="bibliotheque" element={<LibraryPage />} />
-        <Route path="recherche" element={<SearchPage />} />
-        <Route path="favoris" element={<FavoritesPage />} />
-        <Route path="corbeille" element={<TrashPage />} />
-        <Route path="administration" element={<AdminPage />} />
-        <Route path="*" element={<HomePage />} />
+      <Route path="connexion" element={<LoginPage />} />
+
+      {/* Tout ce qui est ci-dessous demande d'être connecté */}
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="bibliotheque" element={<LibraryPage />} />
+          <Route path="recherche" element={<SearchPage />} />
+          <Route path="favoris" element={<FavoritesPage />} />
+
+          <Route element={<RequireRole roles={["admin", "contributor"]} />}>
+            <Route path="corbeille" element={<TrashPage />} />
+          </Route>
+          <Route element={<RequireRole roles={["admin"]} />}>
+            <Route path="administration" element={<AdminPage />} />
+          </Route>
+
+          <Route path="*" element={<HomePage />} />
+        </Route>
       </Route>
     </Routes>
   );

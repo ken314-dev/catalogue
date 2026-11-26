@@ -1,16 +1,17 @@
 import { NavLink } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { motion } from "motion/react";
-import { navItems } from "../app/navigation";
-import { USER_PREVIEW } from "../core/config";
+import { navItemsFor } from "../app/navigation";
+import { roleLabels, useAuth, useUser } from "../features/auth";
 import { Logo } from "./Logo";
 import { navPillSpring, navPillStyle } from "./navPill";
-
-const initial = USER_PREVIEW.name.charAt(0);
 
 // Menu latéral (ordinateur et tablette large).
 // Il tient toujours dans la hauteur de l'écran : le profil se compacte et la liste des menus défile si besoin.
 export function Sidebar() {
+  const user = useUser();
+  const { logout } = useAuth();
+  const initial = user.name.charAt(0).toUpperCase();
   return (
     <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] w-64 shrink-0 flex-col gap-4 overflow-hidden rounded-3xl border border-border bg-surface p-4 shadow-card lg:flex">
       <div className="shrink-0 px-2 pt-1">
@@ -22,8 +23,8 @@ export function Sidebar() {
         <div className="h-[76px] w-[76px] rounded-full p-[3px]" style={{ background: "linear-gradient(135deg, var(--c2), var(--c1))" }}>
           <div className="flex h-full w-full items-center justify-center rounded-full bg-surface2 text-2xl font-bold">{initial}</div>
         </div>
-        <p className="mt-2 text-lg font-bold">{USER_PREVIEW.name}</p>
-        <p className="text-sm text-muted">{USER_PREVIEW.role}</p>
+        <p className="mt-2 text-lg font-bold">{user.name}</p>
+        <p className="text-sm text-muted">{roleLabels[user.role]}</p>
       </div>
 
       {/* Profil compact (écran court) */}
@@ -32,13 +33,13 @@ export function Sidebar() {
           <div className="flex h-full w-full items-center justify-center rounded-full bg-surface2 text-base font-bold">{initial}</div>
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-tight">{USER_PREVIEW.name}</p>
-          <p className="truncate text-xs text-muted">{USER_PREVIEW.role}</p>
+          <p className="truncate text-sm font-bold leading-tight">{user.name}</p>
+          <p className="truncate text-xs text-muted">{roleLabels[user.role]}</p>
         </div>
       </div>
 
       <nav aria-label="Navigation principale" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
-        {navItems.map(({ to, label, icon: Icon }) => (
+        {navItemsFor(user.role).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -60,7 +61,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <button type="button" className="flex shrink-0 items-center gap-3 rounded-2xl border-t border-border px-3.5 pb-2 pt-4 text-[15px] font-medium text-muted transition-colors hover:text-text">
+      <button type="button" onClick={logout} className="flex shrink-0 items-center gap-3 rounded-2xl border-t border-border px-3.5 pb-2 pt-4 text-[15px] font-medium text-muted transition-colors hover:text-text">
         <LogOut size={20} strokeWidth={1.75} aria-hidden="true" />
         Déconnexion
       </button>

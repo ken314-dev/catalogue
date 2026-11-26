@@ -7,7 +7,9 @@
     "start": "bun src/index.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "migrate": "bun scripts/migrate.ts"
+    "migrate": "bun scripts/migrate.ts",
+    "create-user": "bun scripts/create-user.ts",
+    "secret": "bun scripts/gen-secret.ts"
   },
   "dependencies": {
     "hono": "^4.13.19"
