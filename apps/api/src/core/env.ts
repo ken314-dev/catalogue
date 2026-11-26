@@ -2,4 +2,6 @@
 export const env = {
   PORT: Number(process.env.PORT ?? 3000),
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  // Adresse de la base PostgreSQL (Supabase). Facultative : sans elle, l'API démarre mais n'utilise pas la base.
+  DATABASE_URL: process.env.DATABASE_URL,
 };

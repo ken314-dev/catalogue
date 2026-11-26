@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* Mode clair (par défaut) */
+:root {
+  --bg: #f1f1f6;
+  --surface: #ffffff;
+  --surface2: #f6f6fa;
+  --border: #e2e2ea;
+  --text: #14141b;
+  --muted: #585865;
+  --faint: #5f5f6c;
+  --accent: #d6247f;
+  --accent-text: #b3125f;
+  --shadow: 0 12px 32px rgba(30, 30, 60, 0.08);
+  --glow-a: rgba(214, 36, 127, 0.07);
+  --glow-b: rgba(77, 141, 245, 0.08);
+  --ok: #0f7a4a;
+  --bad: #b3261e;
+  /* Couleurs par type de fichier : PDF, audio, photo */
+  --c1: #e5398f; --c1-bg: rgba(214, 36, 127, 0.1); --c1-fg: #b0125f;
+  --c2: #f2a33a; --c2-bg: rgba(232, 140, 20, 0.14); --c2-fg: #9a4f00;
+  --c3: #4d8df5; --c3-bg: rgba(45, 110, 235, 0.1); --c3-fg: #1d54cc;
+}
+
+/* Mode sombre */
+[data-theme="dark"] {
+  --bg: #0b0b0f;
+  --surface: #14141a;
+  --surface2: #1c1c24;
+  --border: #2b2b35;
+  --text: #f5f5f8;
+  --muted: #a6a6b3;
+  --faint: #8f8f9c;
+  --accent: #ff5ca8;
+  --accent-text: #ff7ab8;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glow-a: rgba(255, 92, 168, 0.11);
+  --glow-b: rgba(107, 168, 255, 0.09);
+  --ok: #4ade80;
+  --bad: #ff8a80;
+  --c1: #ff5ca8; --c1-bg: rgba(255, 92, 168, 0.14); --c1-fg: #ff86be;
+  --c2: #ffc15c; --c2-bg: rgba(255, 193, 92, 0.14); --c2-fg: #ffc878;
+  --c3: #6ba8ff; --c3-bg: rgba(107, 168, 255, 0.14); --c3-fg: #8dbbff;
+}
+
+/* Noms de couleurs utilisables dans les classes Tailwind (bg-surface, text-muted...) */
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --shadow-card: var(--shadow);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Lueur d'ambiance derrière toute l'application */
+.ambient {
+  background:
+    radial-gradient(58rem 38rem at 88% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(50rem 40rem at -8% 108%, var(--glow-b), transparent 62%);
+}
+
+/* Focus clavier visible partout */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Barres de défilement discrètes */
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }

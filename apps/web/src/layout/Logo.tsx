@@ -1,0 +1,22 @@
+import { APP_NAME } from "../core/config";
+
+export function Logo() {
+  const [first, ...rest] = APP_NAME.split(" ");
+  return (
+    <div className="flex items-center gap-3">
+      <svg width="38" height="38" viewBox="0 0 36 36" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FF9A5C" />
+            <stop offset="1" stopColor="#D6247F" />
+          </linearGradient>
+        </defs>
+        <rect width="36" height="36" rx="11" fill="url(#logo-grad)" />
+        <path d="M9 13a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2z" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+      <span className="text-lg font-bold tracking-tight">
+        {first} <span className="text-accent-text">{rest.join(" ")}</span>
+      </span>
+    </div>
+  );
+}
