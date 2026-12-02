@@ -1,7 +1,6 @@
 import { motion } from "motion/react";
-import { Plus } from "lucide-react";
-import { Button } from "../../../core/ui/Button";
 import { Card } from "../../../core/ui/Card";
+import { AddFileButton } from "../../files";
 
 const W = 600;
 const H = 220;
@@ -21,7 +20,7 @@ function smooth(pts: [number, number][]): string {
 
 // Graphique des consultations : la courbe se révèle de gauche à droite, une seule fois à l'arrivée sur la page.
 export function ConsultationsChart({ labels, values }: { labels: string[]; values: number[] }) {
-  const max = Math.max(...values) * 1.1;
+  const max = Math.max(...values, 1) * 1.1; // au moins 1 : une semaine sans consultation donne une courbe plate, pas une erreur
   const pts: [number, number][] = values.map((v, i) => [(i / (values.length - 1)) * W, H - PAD - (v / max) * (H - PAD * 2)]);
   const line = smooth(pts);
   const area = `${line} L${W},${H} L0,${H} Z`;
@@ -32,15 +31,13 @@ export function ConsultationsChart({ labels, values }: { labels: string[]; value
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Consultations</h2>
-          <p className="text-sm text-muted">Fichiers ouverts cette semaine</p>
+          <p className="text-sm text-muted">Fichiers ouverts ces 7 derniers jours</p>
         </div>
-        <Button variant="outline" icon={Plus}>
-          Ajouter un fichier
-        </Button>
+        <AddFileButton />
       </div>
 
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-52 w-full overflow-visible sm:h-60" role="img" aria-label="Courbe des consultations de la semaine, en hausse">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-52 w-full overflow-visible sm:h-60" role="img" aria-label={`Courbe des consultations des 7 derniers jours : ${values.reduce((a, b) => a + b, 0)} au total`}>
           <defs>
             <linearGradient id="chart-stroke" x1="0" x2="1" y1="0" y2="0">
               <stop offset="0" stopColor="var(--c2)" />

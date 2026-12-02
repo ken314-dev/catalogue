@@ -46,3 +46,27 @@ export async function apiGetWithStatus<T>(path: string): Promise<{ status: numbe
   const res = await fetch(`${API_URL}${path}`);
   return { status: res.status, body: (await res.json()) as T };
 }
+
+// Envoi d'un formulaire (fichier) avec suivi de progression : fetch ne sait pas le faire, XMLHttpRequest oui.
+export function apiUpload<T>(path: string, form: FormData, onProgress?: (ratio: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const token = getToken();
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_URL}${path}`);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // réponse sans JSON : on utilise le message par défaut
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data as T);
+      if (xhr.status === 401 && token) onUnauthorized?.();
+      reject(new ApiError(xhr.status, (data as { error?: string } | null)?.error ?? `Erreur ${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Impossible de joindre l'API : vérifie qu'elle est lancée (bun run dev:api)."));
+    xhr.send(form);
+  });
+}

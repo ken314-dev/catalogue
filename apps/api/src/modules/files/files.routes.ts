@@ -1,0 +1,125 @@
+import { Hono } from "hono";
+import { DatabaseNotConfiguredError } from "../../core/db";
+import { env } from "../../core/env";
+import { StorageNotConfiguredError } from "../../core/storage";
+import { requireAuth, requireRole } from "../auth";
+import { isValidDate } from "../catalog";
+import type { AuthEnv } from "../auth/auth.middleware";
+import { createFile, createFileUrl, FileError, listFiles, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
+import { getHomeStats } from "./files.stats";
+
+export const filesRoutes = new Hono<AuthEnv>();
+
+filesRoutes.use("*", requireAuth);
+
+// Transforme les erreurs attendues en réponses claires ; les autres remontent (erreur 500).
+filesRoutes.onError((err, c) => {
+  if (err instanceof FileError) return c.json({ error: err.message }, err.status);
+  if (err instanceof StorageNotConfiguredError || err instanceof DatabaseNotConfiguredError) return c.json({ error: err.message }, 503);
+  console.error(err);
+  return c.json({ error: "Erreur inattendue du serveur." }, 500);
+});
+
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+// Lit les champs du formulaire : categoryId (obligatoire), themeIds (liste JSON), eventId, docDate et folderId (facultatifs).
+function readMetadata(form: Record<string, unknown> | null): FileMetadata {
+  const categoryId = text(form?.categoryId);
+  if (!categoryId) throw new FileError(400, "Choisis une catégorie.");
+
+  let themeIds: string[] = [];
+  const rawThemes = text(form?.themeIds);
+  if (rawThemes) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawThemes);
+    } catch {
+      throw new FileError(400, "La liste des thèmes n'est pas valide.");
+    }
+    if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== "string")) throw new FileError(400, "La liste des thèmes n'est pas valide.");
+    themeIds = [...new Set(parsed as string[])];
+    if (themeIds.length > MAX_THEMES_PER_FILE) throw new FileError(400, `Tu peux choisir ${MAX_THEMES_PER_FILE} thèmes au maximum.`);
+  }
+
+  const docDate = text(form?.docDate) || null;
+  if (docDate && !isValidDate(docDate)) throw new FileError(400, "La date du document n'est pas valide.");
+
+  return { categoryId, themeIds, eventId: text(form?.eventId) || null, docDate, folderId: text(form?.folderId) || null };
+}
+
+// POST /files (multipart : file, title, description, categoryId, themeIds, eventId, docDate) : ajoute un fichier. Réservé aux contributeurs et administrateurs.
+filesRoutes.post("/", requireRole("admin", "contributor"), async (c) => {
+  const maxBytes = env.MAX_UPLOAD_MB * 1024 * 1024;
+  const declared = Number(c.req.header("content-length") ?? 0);
+  if (declared > maxBytes + 1024 * 1024) throw new FileError(413, `Le fichier dépasse la taille maximale (${env.MAX_UPLOAD_MB} Mo).`);
+
+  const form = await c.req.parseBody().catch(() => null);
+  const file = form?.file;
+  if (!(file instanceof File)) throw new FileError(400, "Aucun fichier reçu.");
+
+  const rawTitle = typeof form?.title === "string" ? form.title.trim() : "";
+  const title = rawTitle || file.name.replace(/\.[^.]+$/, "");
+  if (title.length > 200) throw new FileError(400, "Le titre est trop long (200 caractères maximum).");
+  const description = typeof form?.description === "string" && form.description.trim() ? form.description.trim().slice(0, 2000) : null;
+
+  const meta = readMetadata(form);
+  const record = await createFile({ file, title, description, meta, userId: c.get("user").id, maxBytes });
+  return c.json({ file: record }, 201);
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const KINDS = ["document", "audio", "image"] as const;
+const SORTS: FileSort[] = ["recent", "title", "date"];
+
+// Lit les critères de la bibliothèque dans l'adresse ; une valeur incorrecte est refusée (400) plutôt qu'ignorée.
+function readFilters(query: Record<string, string>): FileFilters {
+  const uuid = (key: string): string | undefined => {
+    const v = query[key]?.trim();
+    if (!v) return undefined;
+    if (!UUID.test(v)) throw new FileError(400, "Un des filtres n'est pas valide.");
+    return v;
+  };
+  const date = (key: string): string | undefined => {
+    const v = query[key]?.trim();
+    if (!v) return undefined;
+    if (!DATE.test(v) || !isValidDate(v)) throw new FileError(400, "Une des dates n'est pas valide.");
+    return v;
+  };
+  const kind = query.kind?.trim();
+  if (kind && !(KINDS as readonly string[]).includes(kind)) throw new FileError(400, "Le type de fichier n'est pas valide.");
+  const folder = query.folder?.trim();
+  if (folder && folder !== "root" && !UUID.test(folder)) throw new FileError(400, "Le dossier n'est pas valide.");
+  return {
+    q: query.q?.trim().slice(0, 200) || undefined,
+    kind: (kind as FileFilters["kind"]) || undefined,
+    categoryId: uuid("categoryId"),
+    eventId: uuid("eventId"),
+    themeId: uuid("themeId"),
+    folder: folder || undefined,
+    from: date("from"),
+    to: date("to"),
+  };
+}
+
+// GET /files : la bibliothèque, par pages.
+// Critères (tous facultatifs) : q, kind, categoryId, eventId, themeId, folder (identifiant ou "root"), from, to ; tri : sort=recent|title|date.
+filesRoutes.get("/", async (c) => {
+  const query = c.req.query();
+  const limit = Math.min(Math.max(Number(query.limit ?? 24) || 24, 1), 100);
+  const offset = Math.max(Number(query.offset ?? 0) || 0, 0);
+  const sort = (query.sort as FileSort) ?? "recent";
+  if (!SORTS.includes(sort)) throw new FileError(400, "Le tri demandé n'existe pas.");
+  const { files, total } = await listFiles({ limit, offset, filters: readFilters(query), sort });
+  return c.json({ files, total });
+});
+
+// GET /files/stats : chiffres de l'accueil (fichiers par type, activité de la semaine, événements récents).
+filesRoutes.get("/stats", async (c) => c.json(await getHomeStats()));
+
+// GET /files/:id/url?download=1 : lien temporaire pour ouvrir (ou télécharger) un fichier.
+filesRoutes.get("/:id/url", async (c) => {
+  const id = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new FileError(404, "Fichier introuvable.");
+  return c.json(await createFileUrl(id, c.req.query("download") === "1", c.get("user").id));
+});

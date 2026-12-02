@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
+import { UploadDialogProvider } from "../features/files";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
@@ -8,7 +9,7 @@ import { Sidebar } from "./Sidebar";
 export function AppShell() {
   const { pathname } = useLocation();
   return (
-    <>
+    <UploadDialogProvider>
       <div className="ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       <div className="relative z-10 min-h-dvh gap-5 p-4 pb-28 lg:flex lg:p-5 lg:pb-5">
         <Sidebar />
@@ -20,6 +21,6 @@ export function AppShell() {
         </div>
         <BottomNav />
       </div>
-    </>
+    </UploadDialogProvider>
   );
 }

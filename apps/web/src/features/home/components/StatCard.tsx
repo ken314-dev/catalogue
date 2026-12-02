@@ -4,12 +4,13 @@ import { fileKinds, type FileKind } from "../../../core/ui/fileKinds";
 
 // Carte "nombre de fichiers" d'un type, avec ses mini barres d'activité.
 export function StatCard({ kind, count, chip, bars }: { kind: FileKind; count: number; chip: string; bars: number[] }) {
+  const to = `/bibliotheque?type=${kind}`;
   const k = fileKinds[kind];
   const Icon = k.icon;
   return (
     <motion.div whileHover={{ y: -3 }} transition={{ type: "spring", stiffness: 400, damping: 28 }} className="min-w-0">
       <Link
-        to="/bibliotheque"
+        to={to}
         className="group relative flex h-full flex-col gap-3 overflow-hidden rounded-3xl border border-border bg-surface p-3.5 shadow-card transition-colors hover:border-[color:var(--kind)] sm:p-5"
         style={{ ["--kind" as string]: k.color }}
       >
