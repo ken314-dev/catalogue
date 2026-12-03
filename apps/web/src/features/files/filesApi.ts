@@ -3,7 +3,8 @@ import type { FileFilters, FileRecord, FileSort, HomeStats } from "./types";
 
 // Taille maximale annoncée dans l'interface (l'API reste seule juge : MAX_UPLOAD_MB dans apps/api/.env).
 export const MAX_UPLOAD_MB = 50;
-export const ACCEPTED_EXTENSIONS = ["pdf", "mp3", "m4a", "wav", "ogg", "aac", "jpg", "jpeg", "png", "webp", "gif"];
+export const DOCUMENT_EXTENSIONS = ["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp"];
+export const ACCEPTED_EXTENSIONS = [...DOCUMENT_EXTENSIONS, "mp3", "m4a", "wav", "ogg", "aac", "jpg", "jpeg", "png", "webp", "gif"];
 
 export type UploadFields = {
   title: string;

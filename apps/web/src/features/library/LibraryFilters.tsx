@@ -9,7 +9,7 @@ const field = "h-12 w-full rounded-2xl border border-border bg-surface2 px-4 tex
 
 const KINDS: { value: KindParam | null; label: string }[] = [
   { value: null, label: "Tous" },
-  { value: "pdf", label: fileKinds.pdf.short },
+  { value: "pdf", label: fileKinds.pdf.label },
   { value: "audio", label: fileKinds.audio.label },
   { value: "photo", label: fileKinds.photo.label },
 ];

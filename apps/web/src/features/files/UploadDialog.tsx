@@ -7,7 +7,7 @@ import { fileKinds } from "../../core/ui/fileKinds";
 import { TextField } from "../../core/ui/TextField";
 import { CategoryPicker, EventPicker, formatDate, ThemePicker, type CatalogEvent, type Theme } from "../catalog";
 import { FolderPicker } from "../folders";
-import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB, openFile, uploadFile } from "./filesApi";
+import { ACCEPTED_EXTENSIONS, DOCUMENT_EXTENSIONS, MAX_UPLOAD_MB, openFile, uploadFile } from "./filesApi";
 import { formatSize, titleFromFileName, toUiKind, type ApiFileKind, type FileRecord } from "./types";
 
 type Phase = "idle" | "uploading" | "done";
@@ -15,7 +15,7 @@ type Phase = "idle" | "uploading" | "done";
 // Type provisoire d'après l'extension, pour afficher la bonne icône avant l'envoi (l'API vérifie ensuite le vrai contenu).
 function guessKind(name: string): ApiFileKind {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  if (ext === "pdf") return "document";
+  if (DOCUMENT_EXTENSIONS.includes(ext)) return "document";
   if (["mp3", "m4a", "wav", "ogg", "aac"].includes(ext)) return "audio";
   return "image";
 }
@@ -83,7 +83,7 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
   function choose(picked: File | undefined) {
     if (!picked) return;
     const ext = picked.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!ACCEPTED_EXTENSIONS.includes(ext)) return setError("Format non accepté. Formats acceptés : PDF, audio (mp3, m4a, wav, ogg, aac) et images (jpg, png, webp, gif).");
+    if (!ACCEPTED_EXTENSIONS.includes(ext)) return setError("Format non accepté. Formats acceptés : documents (PDF, Word, Excel, PowerPoint, texte, OpenDocument), audio (mp3, m4a, wav, ogg, aac) et images (jpg, png, webp, gif).");
     if (picked.size === 0) return setError("Le fichier est vide.");
     if (picked.size > MAX_UPLOAD_MB * 1024 * 1024) return setError(`Le fichier dépasse la taille maximale (${MAX_UPLOAD_MB} Mo).`);
     setError(null);
@@ -221,7 +221,7 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
                     ) : (
                       <>
                         <span className="block font-semibold">Glisse un fichier ici ou clique pour le choisir</span>
-                        <span className="text-sm text-muted">PDF, audio ou image, {MAX_UPLOAD_MB} Mo maximum</span>
+                        <span className="text-sm text-muted">PDF, Word, audio ou image, {MAX_UPLOAD_MB} Mo maximum</span>
                       </>
                     )}
                   </span>

@@ -7,11 +7,13 @@ import { Button } from "../../core/ui/Button";
 import { Card } from "../../core/ui/Card";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { getEvent, getTheme, listCategories, type CatalogEvent, type Category, type Theme } from "../catalog";
-import { AddFileButton, FileRow, listFiles, useFilesVersion, type FileRecord } from "../files";
+import { AddFileButton, FileCard, FileRow, listFiles, useFilesVersion, type FileRecord } from "../files";
 import { Breadcrumb, childrenOf, deepFileCount, FolderCard, NewFolderForm, pathOf, useFolders } from "../folders";
 import { useUser } from "../auth";
 import { formatDate } from "../catalog";
 import { LibraryFilters } from "./LibraryFilters";
+import { useViewMode } from "./useViewMode";
+import { ViewToggle } from "./ViewToggle";
 import { emptyState, isFiltering, panelFilterCount, readState, toApiFilters, toSearchParams, type LibraryState } from "./libraryParams";
 
 const PAGE_SIZE = 24;
@@ -30,6 +32,7 @@ export function LibraryPage() {
   const remember = useCallback((id: string, name: string) => setNames((m) => (m[id] === name ? m : { ...m, [id]: name })), []);
 
   const [qInput, setQInput] = useState(state.q);
+  const [view, setView] = useViewMode();
   const [panelOpen, setPanelOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
 
@@ -169,6 +172,7 @@ export function LibraryPage() {
             </button>
           )}
         </div>
+        <ViewToggle value={view} onChange={setView} />
         <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-controls="library-filters" aria-label={filterCount > 0 ? `Filtres, ${filterCount} actif${filterCount > 1 ? "s" : ""}` : "Filtres"} className={`inline-flex h-12 shrink-0 items-center gap-2 rounded-2xl border px-4 text-sm font-semibold transition-colors ${panelOpen || filterCount > 0 ? "border-text bg-surface text-text" : "border-border bg-surface text-muted hover:border-muted hover:text-text"}`}>
           <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden sm:inline">Filtres</span>
@@ -298,11 +302,19 @@ export function LibraryPage() {
         ) : (
           <>
             {!filtering && subfolders.length > 0 && <h2 className="px-2 pb-1 pt-1 text-sm font-semibold text-muted">Fichiers de ce dossier</h2>}
-            <ul className={`flex flex-col transition-opacity ${loading ? "opacity-60" : ""}`}>
-              {files.map((f) => (
-                <FileRow key={f.id} file={f} showFolder={filtering} onError={setActionError} />
-              ))}
-            </ul>
+            {view === "grid" ? (
+              <ul className={`grid grid-cols-2 gap-3 p-1 transition-opacity sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 ${loading ? "opacity-60" : ""}`}>
+                {files.map((f) => (
+                  <FileCard key={f.id} file={f} onError={setActionError} />
+                ))}
+              </ul>
+            ) : (
+              <ul className={`flex flex-col transition-opacity ${loading ? "opacity-60" : ""}`}>
+                {files.map((f) => (
+                  <FileRow key={f.id} file={f} showFolder={filtering} onError={setActionError} />
+                ))}
+              </ul>
+            )}
             {files.length < total && (
               <div className="flex justify-center pt-3">
                 <Button variant="ghost" onClick={loadMore} disabled={loadingMore}>

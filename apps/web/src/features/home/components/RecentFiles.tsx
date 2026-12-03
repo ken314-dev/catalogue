@@ -5,7 +5,7 @@ import { ApiError } from "../../../core/api";
 import { Card } from "../../../core/ui/Card";
 import { fileKinds } from "../../../core/ui/fileKinds";
 import { formatDate } from "../../catalog";
-import { openFile, toUiKind, type FileRecord } from "../../files";
+import { fileIcon, fileTypeLabel, openFile, toUiKind, type FileRecord } from "../../files";
 
 // Derniers fichiers ajoutés : un clic ouvre le fichier.
 export function RecentFiles({ files }: { files: FileRecord[] }) {
@@ -34,7 +34,7 @@ export function RecentFiles({ files }: { files: FileRecord[] }) {
         <ul className="mt-3 flex flex-col">
           {files.map((f) => {
             const k = fileKinds[toUiKind(f.kind)];
-            const Icon = k.icon;
+            const Icon = fileIcon(f);
             return (
               <li key={f.id} className="border-b border-border last:border-b-0">
                 <button type="button" onClick={() => open(f.id)} className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-surface2">
@@ -44,7 +44,7 @@ export function RecentFiles({ files }: { files: FileRecord[] }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold">{f.title}</span>
                     <span className="text-sm text-muted">
-                      {k.short}, {formatDate(f.docDate ?? f.createdAt.slice(0, 10))}
+                      {fileTypeLabel(f)}, {formatDate(f.docDate ?? f.createdAt.slice(0, 10))}
                     </span>
                   </span>
                   <ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />

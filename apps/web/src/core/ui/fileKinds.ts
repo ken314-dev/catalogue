@@ -4,7 +4,7 @@ import { FileText, Headphones, Image as ImageIcon, type LucideIcon } from "lucid
 export type FileKind = "pdf" | "audio" | "photo";
 
 export const fileKinds: Record<FileKind, { label: string; short: string; icon: LucideIcon; color: string; bg: string; fg: string }> = {
-  pdf: { label: "Documents PDF", short: "PDF", icon: FileText, color: "var(--c1)", bg: "var(--c1-bg)", fg: "var(--c1-fg)" },
+  pdf: { label: "Documents", short: "Document", icon: FileText, color: "var(--c1)", bg: "var(--c1-bg)", fg: "var(--c1-fg)" },
   audio: { label: "Audios", short: "Audio", icon: Headphones, color: "var(--c2)", bg: "var(--c2-bg)", fg: "var(--c2-fg)" },
   photo: { label: "Photos", short: "Photo", icon: ImageIcon, color: "var(--c3)", bg: "var(--c3-bg)", fg: "var(--c3-fg)" },
 };

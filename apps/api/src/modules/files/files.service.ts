@@ -1,7 +1,7 @@
 import type { SQL } from "bun";
 import { getDb } from "../../core/db";
 import { getStorage } from "../../core/storage";
-import { contentMatches, detectKind, safeFileName, type FileKind } from "./files.rules";
+import { contentMatches, detectKind, isViewableInBrowser, safeFileName, type FileKind } from "./files.rules";
 
 export type FileRecord = {
   id: string;
@@ -167,7 +167,7 @@ export async function createFile(input: { file: File; title: string; description
   if (file.size > maxBytes) throw new FileError(413, `Le fichier dépasse la taille maximale (${Math.round(maxBytes / 1024 / 1024)} Mo).`);
 
   const detected = detectKind(file.name, file.type);
-  if (!detected) throw new FileError(400, "Format non accepté. Formats acceptés : PDF, audio (mp3, m4a, wav, ogg, aac) et images (jpg, png, webp, gif).");
+  if (!detected) throw new FileError(400, "Format non accepté. Formats acceptés : documents (PDF, Word, Excel, PowerPoint, texte, OpenDocument), audio (mp3, m4a, wav, ogg, aac) et images (jpg, png, webp, gif).");
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!contentMatches(detected.kind, detected.mime, bytes)) throw new FileError(400, "Le contenu du fichier ne correspond pas à son type.");
@@ -214,9 +214,10 @@ export async function createFileUrl(id: string, download: boolean, userId: strin
   const sql = getDb();
   const rows = await sql`select storage_key, original_name, mime_type from files where id::text = ${id} and deleted_at is null limit 1`;
   if (rows.length === 0) throw new FileError(404, "Fichier introuvable.");
-  const { storage_key, original_name } = rows[0] as { storage_key: string; original_name: string };
+  const { storage_key, original_name, mime_type } = rows[0] as { storage_key: string; original_name: string; mime_type: string };
 
-  const disposition = `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(original_name)}`;
+  const inline = !download && isViewableInBrowser(mime_type);
+  const disposition = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(original_name)}`;
   const url = getStorage().presign(storage_key, { expiresIn: URL_LIFETIME_SECONDS, method: "GET", contentDisposition: disposition });
   // Chaque lien demandé est une consultation (alimente le graphique de l'accueil). Une panne du journal ne doit pas empêcher d'ouvrir le fichier.
   await sql`insert into activity_log (user_id, action, file_id, detail) values (${userId}::uuid, ${download ? "download" : "open"}, ${id}::uuid, null)`.catch((err: unknown) => console.error("journal :", err));

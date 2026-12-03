@@ -150,3 +150,49 @@ test.skipIf(!live)("sans thème, sans événement ni date : accepté ; sans cat�
   const leftovers = await getDb()`select 1 from files where title = 'x' and uploaded_by in (select id from users where email = ${contribEmail})`;
   expect(leftovers.length).toBe(0);
 });
+
+test.skipIf(!live)("docx : accepté si le contenu est un document Word, refusé sinon", async () => {
+  const docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  // Contenu minimal : l'en-tête d'une archive zip puis le nom du fichier principal d'un document Word.
+  const word = (label: string) => new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode(`${label}\0word/document.xml`)]);
+  const ok = await upload(contribToken, new File([word(`ok-${tag}`)], "lettre.docx", { type: docxMime }), { categoryId });
+  expect(ok.status).toBe(201);
+  const { file } = await ok.json();
+  expect(file.kind).toBe("document");
+  expect(file.mimeType).toBe(docxMime);
+
+  // Type annoncé vide par le navigateur : l'extension suffit.
+  expect((await upload(contribToken, new File([word(`sans-type-${tag}`)], "lettre2.docx", { type: "" }), { categoryId })).status).toBe(201);
+
+  // Un autre fichier Office renommé en .docx, ou du texte simple : refusés.
+  const excel = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode(`${tag}\0xl/workbook.xml`)]);
+  expect((await upload(contribToken, new File([excel], "tableau.docx", { type: docxMime }), { categoryId })).status).toBe(400);
+  expect((await upload(contribToken, new File([`texte simple ${tag}`], "faux.docx", { type: docxMime }), { categoryId })).status).toBe(400);
+  // L'ancien format .doc doit avoir la signature d'un ancien fichier Office.
+  expect((await upload(contribToken, new File([`ancien ${tag}`], "ancien.doc", { type: "application/msword" }), { categoryId })).status).toBe(400);
+});
+
+test.skipIf(!live)("autres formats : Excel, PowerPoint, texte, csv acceptés ; ouverture en téléchargement", async () => {
+  const zip = (marker: string, label: string) => new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode(`${label}\0${marker}`)]);
+  const xlsx = await upload(contribToken, new File([zip("xl/workbook.xml", `x-${tag}`)], "budget.xlsx", { type: "" }), { categoryId });
+  expect(xlsx.status).toBe(201);
+  const created = await xlsx.json();
+  expect(created.file.kind).toBe("document");
+  expect(created.file.mimeType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+  // Sous Windows, un .csv est souvent annoncé comme du Excel : l'extension décide.
+  const csv = await upload(contribToken, new File([`nom;montant\ntest ${tag};10\n`], "liste.csv", { type: "application/vnd.ms-excel" }), { categoryId });
+  expect(csv.status).toBe(201);
+  expect((await csv.json()).file.mimeType).toBe("text/csv");
+  expect((await upload(contribToken, new File([`Notes ${tag}\n`], "notes.txt", { type: "text/plain" }), { categoryId })).status).toBe(201);
+  expect((await upload(contribToken, new File([zip("ppt/presentation.xml", `p-${tag}`)], "expose.pptx", { type: "" }), { categoryId })).status).toBe(201);
+
+  // Un tableur ne s'affiche pas dans le navigateur : même sans demander le téléchargement, le lien force le téléchargement.
+  const url = await (await api(readerToken, "GET", `/files/${created.file.id}/url`)).json();
+  expect(decodeURIComponent(url.url)).toContain("attachment");
+
+  // Refus : fichier Office avec macros, binaire renommé en .txt ou .xlsx.
+  expect((await upload(contribToken, new File([zip("xl/workbook.xml\0xl/vbaProject.bin", `m-${tag}`)], "macro.xlsx", { type: "" }), { categoryId })).status).toBe(400);
+  expect((await upload(contribToken, new File([new Uint8Array([0x4d, 0x5a, 0, 0, 1, 2, 3])], "faux.txt", { type: "text/plain" }), { categoryId })).status).toBe(400);
+  expect((await upload(contribToken, new File([`pas un tableur ${tag}`], "faux.xlsx", { type: "" }), { categoryId })).status).toBe(400);
+});

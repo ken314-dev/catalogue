@@ -3,6 +3,7 @@ import { CalendarDays, Download, Folder } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { formatDate } from "../catalog";
+import { fileIcon, fileTypeLabel } from "./fileDisplay";
 import { openFile } from "./filesApi";
 import { formatSize, toUiKind, type FileRecord } from "./types";
 
@@ -11,7 +12,7 @@ import { formatSize, toUiKind, type FileRecord } from "./types";
 export function FileRow({ file, showFolder = false, onError }: { file: FileRecord; showFolder?: boolean; onError: (message: string) => void }) {
   const [busy, setBusy] = useState<"open" | "download" | null>(null);
   const k = fileKinds[toUiKind(file.kind)];
-  const Icon = k.icon;
+  const Icon = fileIcon(file);
 
   async function run(download: boolean) {
     setBusy(download ? "download" : "open");
@@ -42,7 +43,7 @@ export function FileRow({ file, showFolder = false, onError }: { file: FileRecor
               </span>
             )}
             <span>
-              {k.short}, {date}, {formatSize(file.sizeBytes)}
+              {fileTypeLabel(file)}, {date}, {formatSize(file.sizeBytes)}
             </span>
             {file.event && (
               <span className="inline-flex min-w-0 items-center gap-1">
