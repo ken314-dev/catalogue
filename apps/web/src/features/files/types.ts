@@ -16,6 +16,7 @@ export type FileRecord = {
   category: { id: string; name: string; color: string } | null;
   event: { id: string; name: string; eventDate: string | null } | null;
   themes: { id: string; name: string }[];
+  uploadedBy: string | null; // qui a ajouté le fichier (le contributeur ne gère que les siens)
   createdAt: string;
 };
 

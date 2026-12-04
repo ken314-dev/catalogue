@@ -1,18 +1,23 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { ApiError } from "../../core/api";
+import { FloatingMenu, MoreButton, useContextMenu } from "../../core/ui/FloatingMenu";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { formatDate } from "../catalog";
 import { fileIcon, fileTypeLabel } from "./fileDisplay";
+import { fileMenuItems, type FileExplorer } from "./fileMenu";
 import { openFile } from "./filesApi";
+import { SelectBox } from "./SelectBox";
 import { toUiKind, type FileRecord } from "./types";
 
-// Une ligne de fichier (affichage en liste) : icône, titre et événement, catégorie, date, format.
-// Un clic sur la ligne ouvre le fichier ; le bouton à droite le télécharge.
-export function FileRow({ file, onError }: { file: FileRecord; onError: (message: string) => void }) {
+// Une ligne de fichier (affichage en liste) : case de sélection, icône, titre et événement, catégorie, date, format.
+// Un clic sur la ligne ouvre le fichier (ou le sélectionne si d'autres le sont) ; à droite : téléchargement et menu « ⋯ » (aussi au clic droit).
+export function FileRow({ file, onError, explorer }: { file: FileRecord; onError: (message: string) => void; explorer?: FileExplorer }) {
   const [busy, setBusy] = useState<"open" | "download" | null>(null);
+  const ctx = useContextMenu();
   const k = fileKinds[toUiKind(file.kind)];
   const Icon = fileIcon(file);
+  const canSelect = !!explorer?.canManage;
 
   async function run(download: boolean) {
     setBusy(download ? "download" : "open");
@@ -25,9 +30,18 @@ export function FileRow({ file, onError }: { file: FileRecord; onError: (message
     }
   }
 
+  const items = fileMenuItems((d) => void run(d), explorer);
+
   return (
-    <li className="flex items-center gap-1 border-b border-border last:border-b-0">
-      <button type="button" onClick={() => run(false)} disabled={busy !== null} aria-label={`Ouvrir ${file.title}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-surface2 disabled:opacity-60">
+    <li className={`group flex items-center gap-1 border-b border-border last:border-b-0 ${explorer?.selected ? "bg-accent/10" : ""}`} draggable={canSelect} onDragStart={explorer?.onDragStart} onDragEnd={explorer?.onDragEnd} onContextMenu={ctx.onContextMenu}>
+      {canSelect && explorer && <SelectBox checked={explorer.selected} visible={explorer.selecting} label={`Sélectionner ${file.title}`} onToggle={explorer.onToggle} className="ml-1.5 shrink-0" />}
+      <button
+        type="button"
+        onClick={(e) => (canSelect && (explorer?.selecting || e.ctrlKey || e.metaKey) ? explorer?.onToggle() : void run(false))}
+        disabled={busy !== null}
+        aria-label={`Ouvrir ${file.title}`}
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-surface2 disabled:opacity-60"
+      >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ background: k.bg, color: k.fg }}>
           <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
         </span>
@@ -42,6 +56,8 @@ export function FileRow({ file, onError }: { file: FileRecord; onError: (message
       <button type="button" onClick={() => run(true)} disabled={busy !== null} aria-label={`Télécharger ${file.title}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-text disabled:opacity-60">
         <Download size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>
+      <MoreButton items={items} label={`Actions pour ${file.title}`} className="h-10 w-10 shrink-0 hover:bg-surface2" />
+      {ctx.at && <FloatingMenu x={ctx.at.x} y={ctx.at.y} items={items} onClose={ctx.close} />}
     </li>
   );
 }

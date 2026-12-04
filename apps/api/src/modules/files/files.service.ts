@@ -16,6 +16,7 @@ export type FileRecord = {
   category: { id: string; name: string; color: string } | null;
   event: { id: string; name: string; eventDate: string | null } | null;
   themes: { id: string; name: string }[];
+  uploadedBy: string | null;
   createdAt: string;
 };
 
@@ -44,7 +45,7 @@ export type FileSort = "recent" | "title" | "date";
 // Erreur "attendue" : son message est destiné à la personne qui utilise le site.
 export class FileError extends Error {
   constructor(
-    public status: 400 | 404 | 409 | 413,
+    public status: 400 | 403 | 404 | 409 | 413,
     message: string,
   ) {
     super(message);
@@ -70,6 +71,7 @@ type Row = {
   event_name: string | null;
   event_date: string | null;
   themes: { id: string; name: string }[] | string;
+  uploaded_by: string | null;
   created_at: Date | string;
 };
 
@@ -86,6 +88,7 @@ const toRecord = (r: Row): FileRecord => ({
   category: r.category_id ? { id: r.category_id, name: r.category_name ?? "", color: r.category_color ?? "#6366f1" } : null,
   event: r.event_id ? { id: r.event_id, name: r.event_name ?? "", eventDate: r.event_date } : null,
   themes: typeof r.themes === "string" ? JSON.parse(r.themes) : (r.themes ?? []),
+  uploadedBy: r.uploaded_by,
   createdAt: new Date(r.created_at).toISOString(),
 });
 
@@ -124,7 +127,7 @@ async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?
            or exists (select 1 from file_themes ft join themes t on t.id = ft.theme_id
                       where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))`;
   const rows = await sql`
-    select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at,
+    select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at, f.uploaded_by,
            f.folder_id, fo.name as folder_name,
            f.category_id, c.name as category_name, c.color as category_color,
            f.event_id, e.name as event_name, e.event_date::text as event_date,
@@ -226,6 +229,12 @@ export async function createFile(input: { file: File; title: string; description
 export async function listFiles(opts: { limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
   const r = await selectFiles(getDb(), { ...opts, withCounts: true });
   return { files: r.files, total: r.total, counts: r.counts as KindCounts };
+}
+
+// Un seul fichier (hors corbeille), ou undefined.
+export async function getFile(id: string): Promise<FileRecord | undefined> {
+  if (!UUID.test(id)) return undefined;
+  return (await selectFiles(getDb(), { id, limit: 1 })).files[0];
 }
 
 const URL_LIFETIME_SECONDS = 300;

@@ -36,3 +36,14 @@ export function flattenTree(folders: Folder[]): { folder: Folder; depth: number 
   walk(null, 0);
   return out;
 }
+
+// Un dossier et tous ses sous-dossiers (à tous les niveaux) : sert à interdire de déplacer un dossier dans l'un d'eux.
+export function selfAndDescendants(folders: Folder[], id: string): Set<string> {
+  const ids = new Set<string>([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) (ids.add(f.id), (grew = true));
+  }
+  return ids;
+}

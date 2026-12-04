@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from "../auth";
 import { isValidDate } from "../catalog";
 import type { AuthEnv } from "../auth/auth.middleware";
 import { createFile, createFileUrl, FileError, listFiles, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
+import { bulkFiles, trashFile, updateFile } from "./files.manage";
 import { getHomeStats } from "./files.stats";
 
 export const filesRoutes = new Hono<AuthEnv>();
@@ -122,4 +123,31 @@ filesRoutes.get("/:id/url", async (c) => {
   const id = c.req.param("id");
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new FileError(404, "Fichier introuvable.");
   return c.json(await createFileUrl(id, c.req.query("download") === "1", c.get("user").id));
+});
+
+const actorOf = (c: { get(key: "user"): { id: string; role: "admin" | "contributor" | "reader" } }) => {
+  const { id, role } = c.get("user");
+  return { id, role };
+};
+
+// POST /files/bulk { ids, action: "move" | "trash", folderId? } : déplace ou met à la corbeille plusieurs fichiers (200 au maximum).
+// Les fichiers que la personne n'a pas le droit de toucher sont ignorés : la réponse indique combien (skipped).
+filesRoutes.post("/bulk", requireRole("admin", "contributor"), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const data = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  return c.json(await bulkFiles({ ids: data.ids, action: data.action, folderId: data.folderId }, actorOf(c)));
+});
+
+// PATCH /files/:id { title?, folderId? } : renomme et/ou déplace un fichier (folderId null : sans dossier). Le contributeur ne touche qu'à ses fichiers.
+filesRoutes.patch("/:id", requireRole("admin", "contributor"), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const data = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  if (data.title === undefined && !("folderId" in data)) throw new FileError(400, "Rien à modifier : indique un titre ou un dossier de destination.");
+  return c.json({ file: await updateFile(c.req.param("id"), { title: data.title, folderId: data.folderId, moves: "folderId" in data }, actorOf(c)) });
+});
+
+// DELETE /files/:id : met le fichier à la corbeille (récupérable). Le contributeur ne touche qu'à ses fichiers.
+filesRoutes.delete("/:id", requireRole("admin", "contributor"), async (c) => {
+  await trashFile(c.req.param("id"), actorOf(c));
+  return c.json({ ok: true });
 });

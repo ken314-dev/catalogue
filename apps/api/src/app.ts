@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { env } from "./core/env";
 import { authRoutes } from "./modules/auth";
 import { catalogRoutes } from "./modules/catalog";
-import { filesRoutes } from "./modules/files";
+import { filesRoutes, trashRoutes } from "./modules/files";
 import { foldersRoutes } from "./modules/folders";
 import { healthRoutes } from "./modules/health";
 
@@ -17,3 +17,4 @@ app.route("/auth", authRoutes);
 app.route("/catalog", catalogRoutes);
 app.route("/files", filesRoutes);
 app.route("/folders", foldersRoutes);
+app.route("/trash", trashRoutes);

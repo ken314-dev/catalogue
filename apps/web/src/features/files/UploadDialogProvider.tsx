@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { UploadDialog } from "./UploadDialog";
 
 type OpenOptions = { folderId?: string | null };
-const UploadDialogContext = createContext<{ open: (options?: OpenOptions) => void; version: number } | null>(null);
+const UploadDialogContext = createContext<{ open: (options?: OpenOptions) => void; version: number; changed: () => void } | null>(null);
 
 // Place la fenêtre d'ajout de fichier une seule fois pour tout le site ; n'importe quel bouton peut l'ouvrir.
-// `version` augmente à chaque fichier ajouté : les pages qui affichent des fichiers s'en servent pour se rafraîchir.
+// `version` augmente à chaque fichier ajouté, déplacé ou supprimé (`changed`) : les pages qui affichent des fichiers ou des dossiers s'en servent pour se rafraîchir.
 export function UploadDialogProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [defaultFolderId, setDefaultFolderId] = useState<string | null>(null);
@@ -16,7 +16,7 @@ export function UploadDialogProvider({ children }: { children: ReactNode }) {
   }, []);
   const close = useCallback(() => setIsOpen(false), []);
   const uploaded = useCallback(() => setVersion((v) => v + 1), []);
-  const value = useMemo(() => ({ open, version }), [open, version]);
+  const value = useMemo(() => ({ open, version, changed: uploaded }), [open, version, uploaded]);
   return (
     <UploadDialogContext.Provider value={value}>
       {children}
@@ -33,3 +33,6 @@ export function useUploadDialog() {
 
 // Compteur qui change à chaque fichier ajouté (pour rafraîchir une liste).
 export const useFilesVersion = () => useUploadDialog().version;
+
+// À appeler après avoir déplacé, renommé ou supprimé des fichiers ou des dossiers : la bibliothèque et l'accueil se rechargent.
+export const useNotifyFilesChanged = () => useUploadDialog().changed;

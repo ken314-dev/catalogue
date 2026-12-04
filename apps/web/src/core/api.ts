@@ -20,7 +20,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -39,7 +39,9 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
 }
 
 export const apiGet = <T>(path: string) => request<T>("GET", path);
-export const apiPost = <T>(path: string, body: unknown) => request<T>("POST", path, body);
+export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", path, body);
+export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
+export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
 // Variante qui renvoie aussi le code HTTP, pour les routes dont l'erreur (503...) porte une information utile.
 export async function apiGetWithStatus<T>(path: string): Promise<{ status: number; body: T }> {

@@ -6,11 +6,15 @@ import { Button } from "../../core/ui/Button";
 import { Dropdown } from "../../core/ui/Dropdown";
 import { usePageSubtitle } from "../../layout/pageHeader";
 import { getEvent, getTheme, listCategories, type CatalogEvent, type Category, type Theme } from "../catalog";
-import { AddFileButton, FileCard, FileRow, listFiles, useFilesVersion, type FileRecord, type FileSort, type KindCounts } from "../files";
-import { deepFileCount, pathLabel, useFolders } from "../folders";
+import { AddFileButton, bulkFiles, FileCard, FileRow, listFiles, updateFile, useFilesVersion, useNotifyFilesChanged, type FileExplorer, type FileRecord, type FileSort, type KindCounts } from "../files";
+import { deepFileCount, deleteFolder, pathLabel, updateFolder, useFolders, type Folder } from "../folders";
+import { restoreFile } from "../trash";
 import { useUser } from "../auth";
+import { endDrag, startDrag, type DragPayload } from "./dragState";
+import { ExplorerDialogs, type ExplorerActions, type ExplorerDialog } from "./ExplorerDialogs";
 import { FolderPanel } from "./FolderPanel";
 import { KindTabs } from "./KindTabs";
+import { SelectionBar } from "./SelectionBar";
 import { LibraryFilters } from "./LibraryFilters";
 import { useViewMode } from "./useViewMode";
 import { ViewToggle } from "./ViewToggle";
@@ -48,6 +52,104 @@ export function LibraryPage() {
 
   const apiFilters = useMemo(() => toApiFilters(state), [state]);
   const requestKey = JSON.stringify([apiFilters, state.sort, version]);
+
+  // ----- Explorateur : sélection, fenêtres, messages -----
+  const changed = useNotifyFilesChanged();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [dialog, setDialog] = useState<ExplorerDialog | null>(null);
+  const [status, setStatus] = useState<{ text: string; undo?: () => Promise<void> } | null>(null);
+  const canManageFile = (f: FileRecord) => user.role === "admin" || (user.role === "contributor" && f.uploadedBy === user.id);
+  const message = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
+  const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+  const where = (id: string | null) => (id ? `« ${pathLabel(folders, id) || "Dossier"} »` : "« Sans dossier »");
+
+  useEffect(() => setSelected(new Set()), [requestKey]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected((s) => (s.size > 0 ? new Set() : s));
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!status) return;
+    const t = window.setTimeout(() => setStatus(null), 9000);
+    return () => window.clearTimeout(t);
+  }, [status]);
+
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  async function moveFiles(ids: string[], folderId: string | null) {
+    const r = await bulkFiles(ids, "move", folderId);
+    setSelected(new Set());
+    changed();
+    setStatus({ text: `${plural(r.done, "fichier déplacé", "fichiers déplacés")} vers ${where(folderId)}.${r.skipped > 0 ? ` ${plural(r.skipped, "ignoré", "ignorés")} (ajouté par quelqu'un d'autre).` : ""}` });
+  }
+
+  async function trashFiles(ids: string[], label: string) {
+    const r = await bulkFiles(ids, "trash");
+    setSelected(new Set());
+    changed();
+    setStatus({
+      text: r.done > 0 ? `${label} mis à la corbeille.${r.skipped > 0 ? ` ${plural(r.skipped, "ignoré", "ignorés")} (ajouté par quelqu'un d'autre).` : ""}` : "Rien n'a été supprimé : ces fichiers ont été ajoutés par quelqu'un d'autre.",
+      undo:
+        r.done > 0
+          ? async () => {
+              await Promise.all(ids.map((id) => restoreFile(id).catch(() => undefined)));
+              setStatus(null);
+              changed();
+            }
+          : undefined,
+    });
+  }
+
+  const actions: ExplorerActions = {
+    renameFile: async (id, title) => {
+      await updateFile(id, { title });
+      changed();
+      setStatus({ text: "Fichier renommé." });
+    },
+    moveFiles,
+    renameFolder: async (id, name) => {
+      await updateFolder(id, { name });
+      changed();
+      setStatus({ text: "Dossier renommé." });
+    },
+    moveFolder: async (id, parentId) => {
+      await updateFolder(id, { parentId });
+      changed();
+      setStatus({ text: `Dossier déplacé vers ${parentId ? where(parentId) : "la racine"}.` });
+    },
+    deleteFolder: async (folder: Folder) => {
+      const r = await deleteFolder(folder.id);
+      changed();
+      setStatus({ text: `Dossier « ${folder.name} » supprimé.${r.trashedFiles > 0 ? ` ${plural(r.trashedFiles, "fichier est", "fichiers sont")} à la corbeille.` : ""}` });
+    },
+  };
+
+  // Glisser-déposer : un fichier (ou la sélection) ou un dossier lâché sur un dossier du volet.
+  function dropOn(targetId: string | null, payload: DragPayload) {
+    const run = payload.type === "files" ? moveFiles(payload.ids, targetId) : actions.moveFolder(payload.id, targetId);
+    run.catch((err) => setActionError(message(err, "Le déplacement a échoué.")));
+  }
+
+  const explorerFor = (f: FileRecord): FileExplorer => {
+    const isSelected = selected.has(f.id);
+    return {
+      selecting: selected.size > 0,
+      selected: isSelected,
+      onToggle: () => toggle(f.id),
+      canManage: canManageFile(f),
+      onRename: () => setDialog({ kind: "renameFile", file: f }),
+      onMove: () => setDialog({ kind: "moveFiles", ids: [f.id], label: `« ${f.title} »`, currentFolderId: f.folder?.id ?? null }),
+      onTrash: () => void trashFiles([f.id], `« ${f.title} »`).catch((err) => setActionError(message(err, "La mise à la corbeille a échoué."))),
+      onDragStart: (e) => startDrag(e, { type: "files", ids: isSelected ? [...selected] : [f.id] }),
+      onDragEnd: endDrag,
+    };
+  };
 
   // Modifier un critère change l'adresse de la page (`replace` : sans ajouter d'étape à l'historique, pour la saisie).
   // `latest` garde la dernière valeur demandée, même avant que la page ne se soit redessinée : deux changements
@@ -129,7 +231,11 @@ export function LibraryPage() {
 
   return (
     <div className="flex flex-wrap items-start gap-5">
-      <FolderPanel folders={folders} unfiled={unfiled} selected={state.folder} canEdit={canEdit} onSelect={(id) => update({ folder: id })} onReload={reloadFolders} deepCount={(id) => deepFileCount(folders, id)} />
+      <FolderPanel folders={folders} unfiled={unfiled} selected={state.folder} canEdit={canEdit} onSelect={(id) => update({ folder: id })}
+        onReload={reloadFolders}
+        deepCount={(id) => deepFileCount(folders, id)}
+        actions={{ onRename: (folder) => setDialog({ kind: "renameFolder", folder }), onMove: (folder) => setDialog({ kind: "moveFolder", folder }), onDelete: user.role === "admin" ? (folder) => setDialog({ kind: "deleteFolder", folder }) : undefined, onDrop: dropOn }}
+      />
 
       <section className="flex min-w-0 flex-[1_1_480px] flex-col gap-4">
         {foldersFailed && (
@@ -200,6 +306,21 @@ export function LibraryPage() {
           </div>
         )}
 
+        {status && (
+          <div role="status" className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm shadow-card">
+            <Check size={18} strokeWidth={2} className="shrink-0 text-accent-text" aria-hidden="true" />
+            <span className="flex-1">{status.text}</span>
+            {status.undo && (
+              <button type="button" onClick={() => void status.undo?.().catch((err) => setActionError(message(err, "L'annulation a échoué.")))} className="shrink-0 font-semibold text-accent-text underline">
+                Annuler
+              </button>
+            )}
+            <button type="button" onClick={() => setStatus(null)} aria-label="Fermer le message" className="shrink-0 text-muted">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <div aria-busy={loading}>
           {error ? (
             <div role="alert" className="flex flex-col items-start gap-3 rounded-[22px] border border-border bg-surface p-5 shadow-card">
@@ -246,13 +367,13 @@ export function LibraryPage() {
               {view === "grid" ? (
                 <ul className={`flex flex-wrap gap-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
                   {files.map((f) => (
-                    <FileCard key={f.id} file={f} onError={setActionError} />
+                    <FileCard key={f.id} file={f} onError={setActionError} explorer={canEdit ? explorerFor(f) : undefined} />
                   ))}
                 </ul>
               ) : (
                 <ul className={`flex flex-col rounded-[22px] border border-border bg-surface px-3.5 py-2 shadow-card transition-opacity ${loading ? "opacity-60" : ""}`}>
                   {files.map((f) => (
-                    <FileRow key={f.id} file={f} onError={setActionError} />
+                    <FileRow key={f.id} file={f} onError={setActionError} explorer={canEdit ? explorerFor(f) : undefined} />
                   ))}
                 </ul>
               )}
@@ -268,6 +389,19 @@ export function LibraryPage() {
           )}
         </div>
       </section>
+
+      <ExplorerDialogs dialog={dialog} folders={folders} actions={actions} onClose={() => setDialog(null)} />
+      <SelectionBar
+        count={selected.size}
+        total={files.filter(canManageFile).length}
+        onMove={() => {
+          const homes = new Set(files.filter((f) => selected.has(f.id)).map((f) => f.folder?.id ?? null));
+          setDialog({ kind: "moveFiles", ids: [...selected], label: plural(selected.size, "fichier", "fichiers"), currentFolderId: homes.size === 1 ? [...homes][0] : undefined });
+        }}
+        onTrash={() => void trashFiles([...selected], plural(selected.size, "fichier", "fichiers")).catch((err) => setActionError(message(err, "La mise à la corbeille a échoué.")))}
+        onSelectAll={() => setSelected(new Set(files.filter(canManageFile).map((f) => f.id)))}
+        onClear={() => setSelected(new Set())}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { apiGet, apiUpload } from "../../core/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from "../../core/api";
 import type { FileFilters, FileRecord, FileSort, HomeStats, KindCounts } from "./types";
 
 // Taille maximale annoncée dans l'interface (l'API reste seule juge : MAX_UPLOAD_MB dans apps/api/.env).
@@ -55,3 +55,12 @@ export function listFiles(filters: FileFilters, sort: FileSort, limit: number, o
 }
 
 export const getStats = () => apiGet<HomeStats>("/files/stats");
+
+// Renomme (title) et/ou déplace (folderId : un dossier, ou null pour « sans dossier ») un fichier.
+export const updateFile = async (id: string, patch: { title?: string; folderId?: string | null }) => (await apiPatch<{ file: FileRecord }>(`/files/${id}`, patch)).file;
+
+// Met un fichier à la corbeille.
+export const trashFile = (id: string) => apiDelete<{ ok: true }>(`/files/${id}`);
+
+// Déplace ou met à la corbeille plusieurs fichiers ; `skipped` : ceux que la personne n'a pas le droit de toucher.
+export const bulkFiles = (ids: string[], action: "move" | "trash", folderId?: string | null) => apiPost<{ done: number; skipped: number }>("/files/bulk", { ids, action, folderId });
