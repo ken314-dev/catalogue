@@ -21,6 +21,7 @@
   --c1: #e5398f; --c1-bg: rgba(214, 36, 127, 0.1); --c1-fg: #b0125f;
   --c2: #f2a33a; --c2-bg: rgba(232, 140, 20, 0.14); --c2-fg: #9a4f00;
   --c3: #4d8df5; --c3-bg: rgba(45, 110, 235, 0.1); --c3-fg: #1d54cc;
+  --c1e: #b0125f; --c2e: #d4620e; --c3e: #1d54cc;
 }
 
 /* Mode sombre */
@@ -43,6 +44,7 @@
   --c1: #ff5ca8; --c1-bg: rgba(255, 92, 168, 0.14); --c1-fg: #ff86be;
   --c2: #ffc15c; --c2-bg: rgba(255, 193, 92, 0.14); --c2-fg: #ffc878;
   --c3: #6ba8ff; --c3-bg: rgba(107, 168, 255, 0.14); --c3-fg: #8dbbff;
+  --c1e: #b3126b; --c2e: #e0761b; --c3e: #2563d8;
 }
 
 /* Noms de couleurs utilisables dans les classes Tailwind (bg-surface, text-muted...) */

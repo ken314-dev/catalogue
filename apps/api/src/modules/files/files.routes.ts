@@ -102,16 +102,16 @@ function readFilters(query: Record<string, string>): FileFilters {
   };
 }
 
-// GET /files : la bibliothèque, par pages.
-// Critères (tous facultatifs) : q, kind, categoryId, eventId, themeId, folder (identifiant ou "root"), from, to ; tri : sort=recent|title|date.
+// GET /files : la bibliothèque, par pages, avec le nombre de fichiers de chaque type (counts) pour les critères en cours, type exclu.
+// Critères (tous facultatifs) : q, kind, categoryId, eventId, themeId, folder (identifiant, avec ses sous-dossiers, ou "root" pour les fichiers sans dossier), from, to ; tri : sort=recent|title|date.
 filesRoutes.get("/", async (c) => {
   const query = c.req.query();
   const limit = Math.min(Math.max(Number(query.limit ?? 24) || 24, 1), 100);
   const offset = Math.max(Number(query.offset ?? 0) || 0, 0);
   const sort = (query.sort as FileSort) ?? "recent";
   if (!SORTS.includes(sort)) throw new FileError(400, "Le tri demandé n'existe pas.");
-  const { files, total } = await listFiles({ limit, offset, filters: readFilters(query), sort });
-  return c.json({ files, total });
+  const { files, total, counts } = await listFiles({ limit, offset, filters: readFilters(query), sort });
+  return c.json({ files, total, counts });
 });
 
 // GET /files/stats : chiffres de l'accueil (fichiers par type, activité de la semaine, événements récents).

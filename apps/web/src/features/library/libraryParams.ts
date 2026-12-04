@@ -1,12 +1,12 @@
 import type { ApiFileKind, FileFilters, FileSort } from "../files";
 
-// L'état de la bibliothèque (dossier ouvert, filtres, tri) vit dans l'adresse de la page :
+// L'état de la bibliothèque (dossier, recherche, filtres, tri) vit dans l'adresse de la page :
 // on peut l'enregistrer en favori, l'envoyer à quelqu'un, et le bouton "retour" du navigateur fonctionne.
 export type KindParam = "pdf" | "audio" | "photo";
 const KIND_TO_API: Record<KindParam, ApiFileKind> = { pdf: "document", audio: "audio", photo: "image" };
 
 export type LibraryState = {
-  folder: string | null;
+  folder: string | null; // identifiant d'un dossier (avec ses sous-dossiers), "root" : fichiers sans dossier, null : tous les fichiers
   q: string;
   kind: KindParam | null;
   categoryId: string | null;
@@ -17,7 +17,8 @@ export type LibraryState = {
   sort: FileSort;
 };
 
-export const emptyState: LibraryState = { folder: null, q: "", kind: null, categoryId: null, eventId: null, themeId: null, from: "", to: "", sort: "recent" };
+export const DEFAULT_SORT: FileSort = "date";
+export const emptyState: LibraryState = { folder: null, q: "", kind: null, categoryId: null, eventId: null, themeId: null, from: "", to: "", sort: DEFAULT_SORT };
 
 const SORTS: FileSort[] = ["recent", "title", "date"];
 
@@ -33,7 +34,7 @@ export function readState(p: URLSearchParams): LibraryState {
     themeId: p.get("theme") || null,
     from: p.get("du") ?? "",
     to: p.get("au") ?? "",
-    sort: sort && SORTS.includes(sort) ? sort : "recent",
+    sort: sort && SORTS.includes(sort) ? sort : DEFAULT_SORT,
   };
 }
 
@@ -47,24 +48,24 @@ export function toSearchParams(s: LibraryState): URLSearchParams {
   if (s.themeId) p.set("theme", s.themeId);
   if (s.from) p.set("du", s.from);
   if (s.to) p.set("au", s.to);
-  if (s.sort !== "recent") p.set("tri", s.sort);
+  if (s.sort !== DEFAULT_SORT) p.set("tri", s.sort);
   return p;
 }
 
-// Filtres du panneau (hors recherche par nom et tri).
-export const panelFilterCount = (s: LibraryState) => [s.kind, s.categoryId, s.eventId, s.themeId, s.from, s.to].filter(Boolean).length;
+// Y a-t-il une recherche ou un filtre (le dossier choisi et le tri ne comptent pas) ?
+export const hasCriteria = (s: LibraryState) => !!(s.q.trim() || s.kind || s.categoryId || s.eventId || s.themeId || s.from || s.to);
 
-// "Filtrer" = chercher dans toute la bibliothèque. Sans filtre, on parcourt le dossier ouvert.
-export const isFiltering = (s: LibraryState) => !!s.q.trim() || panelFilterCount(s) > 0;
+// Filtres des pastilles (catégorie, thème, événement, période) actuellement appliqués.
+export const pillFilterCount = (s: LibraryState) => [s.categoryId, s.eventId, s.themeId, s.from || s.to].filter(Boolean).length;
 
 export function toApiFilters(s: LibraryState): FileFilters {
-  if (!isFiltering(s)) return { folder: s.folder ?? "root" };
   return {
     q: s.q.trim() || undefined,
     kind: s.kind ? KIND_TO_API[s.kind] : undefined,
     categoryId: s.categoryId ?? undefined,
     eventId: s.eventId ?? undefined,
     themeId: s.themeId ?? undefined,
+    folder: s.folder ?? undefined,
     from: s.from || undefined,
     to: s.to || undefined,
   };

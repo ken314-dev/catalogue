@@ -1,5 +1,5 @@
 import { apiGet, apiUpload } from "../../core/api";
-import type { FileFilters, FileRecord, FileSort, HomeStats } from "./types";
+import type { FileFilters, FileRecord, FileSort, HomeStats, KindCounts } from "./types";
 
 // Taille maximale annoncée dans l'interface (l'API reste seule juge : MAX_UPLOAD_MB dans apps/api/.env).
 export const MAX_UPLOAD_MB = 50;
@@ -47,7 +47,7 @@ export async function openFile(id: string, download = false): Promise<void> {
 }
 
 // Une page de la bibliothèque : les fichiers qui correspondent aux critères, et leur nombre total.
-export function listFiles(filters: FileFilters, sort: FileSort, limit: number, offset: number): Promise<{ files: FileRecord[]; total: number }> {
+export function listFiles(filters: FileFilters, sort: FileSort, limit: number, offset: number): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
   const qs = new URLSearchParams({ sort, limit: String(limit), offset: String(offset) });
   const map: Record<string, string | undefined> = { q: filters.q, kind: filters.kind, categoryId: filters.categoryId, eventId: filters.eventId, themeId: filters.themeId, folder: filters.folder, from: filters.from, to: filters.to };
   for (const [k, v] of Object.entries(map)) if (v) qs.set(k, v);

@@ -32,8 +32,11 @@ export type FileFilters = {
 };
 export type FileSort = "recent" | "title" | "date";
 
+// Nombre de fichiers par type pour les critères en cours, type exclu (onglets de la bibliothèque).
+export type KindCounts = { all: number; document: number; audio: number; image: number };
+
 // Chiffres de l'accueil (voir GET /files/stats dans l'API).
-export type KindStats = { total: number; thisMonth: number; days: number[] };
+export type KindStats = { total: number; thisMonth: number; days: number[]; opens: number[] };
 export type HomeStats = {
   days: string[];
   kinds: Record<ApiFileKind, KindStats>;

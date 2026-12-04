@@ -1,37 +1,57 @@
-import { Link, useLocation } from "react-router-dom";
-import { Bell, Search } from "lucide-react";
-import { motion } from "motion/react";
+import { useLocation } from "react-router-dom";
 import { navItems } from "../app/navigation";
 import { ThemeToggle } from "../core/ui/ThemeToggle";
 import { useUser } from "../features/auth";
-import { UserMenu } from "./UserMenu";
+import { HeaderSearch } from "./HeaderSearch";
+import { LogoMark } from "./Logo";
+import { usePageHeader } from "./pageHeader";
 
+// En-tête de chaque page : titre et sous-titre, recherche, bouton clair/sombre.
+// Sur téléphone : pastille du logo, salutation ou titre, bouton clair/sombre, et la recherche sur une 2e ligne (sauf à l'accueil, qui a la sienne).
 export function Header() {
   const { pathname } = useLocation();
   const user = useUser();
+  const { subtitle: pageSubtitle } = usePageHeader();
   const current = navItems.find((item) => item.to === pathname);
-  const title = pathname === "/" || !current ? `Bonjour, ${user.name.split(" ")[0]}` : current.label;
+  const isHome = pathname === "/" || !current;
+  const firstName = user.name.split(" ")[0];
+  const title = isHome ? `Bonjour, ${firstName}` : current.label;
+  const subtitle = isHome ? null : (pageSubtitle ?? current.subtitle ?? null);
+  const showSearch = pathname !== "/recherche";
 
   return (
-    <header className="flex items-center gap-4 border-b border-border pb-5">
-      <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight lg:text-3xl">{title}</h1>
-
-      <Link
-        to="/recherche"
-        className="hidden h-11 w-full max-w-xs items-center gap-2.5 rounded-full border border-border bg-surface px-4 text-sm text-muted transition-colors hover:border-muted hover:text-text md:flex"
-      >
-        <Search size={18} strokeWidth={1.75} aria-hidden="true" />
-        Rechercher un fichier
-      </Link>
-
-      <div className="flex shrink-0 items-center gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-border pb-4 lg:pb-5">
+      <div className="flex w-full items-center justify-between gap-3 lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <LogoMark size={34} />
+          <div className="min-w-0">
+            {isHome ? (
+              <>
+                <p className="text-[13px] text-muted">Bonjour</p>
+                <h1 className="truncate text-lg font-bold leading-[1.1] tracking-tight">{firstName}</h1>
+              </>
+            ) : (
+              <h1 className="truncate text-lg font-bold tracking-tight">{title}</h1>
+            )}
+          </div>
+        </div>
         <ThemeToggle />
-        <motion.button type="button" whileTap={{ scale: 0.9 }} className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text transition-colors hover:border-muted hover:bg-surface2" aria-label="Notifications">
-          <Bell size={20} strokeWidth={1.75} />
-          <span className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-accent ring-2 ring-surface" aria-hidden="true" />
-        </motion.button>
-        <UserMenu />
       </div>
+
+      <div className="hidden min-w-0 lg:block">
+        <h1 className="truncate text-[32px] font-bold tracking-[-0.03em]">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+      </div>
+      <div className="hidden items-center gap-3 lg:flex">
+        {showSearch && <HeaderSearch />}
+        <ThemeToggle />
+      </div>
+
+      {showSearch && !isHome && (
+        <div className="w-full lg:hidden">
+          <HeaderSearch />
+        </div>
+      )}
     </header>
   );
 }

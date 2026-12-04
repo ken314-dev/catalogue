@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { CalendarDays, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { formatDate } from "../catalog";
-import { fileIcon, fileTypeLabel } from "./fileDisplay";
+import { fileIcon, fileTypeLabel, photoGradient } from "./fileDisplay";
 import { openFile } from "./filesApi";
-import { formatSize, toUiKind, type FileRecord } from "./types";
+import { toUiKind, type FileRecord } from "./types";
 
-// Un fichier en carte (affichage en grille) : la zone du haut montre l'icône du type
-// (plus tard : la miniature), un clic sur la carte ouvre le fichier, le bouton en haut à droite le télécharge.
+// Un fichier en carte (affichage en grille) : zone du haut avec l'icône du type (plus tard : la miniature), badge du format,
+// titre sur 2 lignes, puis « date · catégorie ». Un clic ouvre le fichier ; le bouton en haut à droite le télécharge.
 export function FileCard({ file, onError }: { file: FileRecord; onError: (message: string) => void }) {
   const [busy, setBusy] = useState<"open" | "download" | null>(null);
-  const k = fileKinds[toUiKind(file.kind)];
+  const kind = toUiKind(file.kind);
+  const k = fileKinds[kind];
   const Icon = fileIcon(file);
+  const isPhoto = kind === "photo";
 
   async function run(download: boolean) {
     setBusy(download ? "download" : "open");
@@ -25,35 +27,27 @@ export function FileCard({ file, onError }: { file: FileRecord; onError: (messag
     }
   }
 
+  const date = formatDate(file.docDate ?? file.createdAt.slice(0, 10));
+
   return (
-    <li className="group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-muted">
-      <button type="button" onClick={() => run(false)} disabled={busy !== null} aria-label={`Ouvrir ${file.title}`} className="flex w-full flex-col text-left disabled:opacity-60">
-        <span className="flex aspect-[4/3] items-center justify-center" style={{ background: k.bg, color: k.fg }}>
-          <Icon size={44} strokeWidth={1.5} className="transition-transform duration-200 group-hover:scale-110" aria-hidden="true" />
+    <li className="group relative min-w-0 max-w-[290px] flex-[1_1_calc(50%-8px)] sm:flex-[1_1_200px]">
+      <button type="button" onClick={() => run(false)} disabled={busy !== null} aria-label={`Ouvrir ${file.title}`} className="block w-full overflow-hidden rounded-[20px] border border-border bg-surface text-left shadow-card transition-colors hover:border-muted disabled:opacity-60">
+        <span className="relative flex h-[124px] items-center justify-center" style={{ background: isPhoto ? photoGradient(file.id) : "var(--surface2)" }}>
+          <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110" style={{ background: isPhoto ? "rgba(255,255,255,0.22)" : k.bg, color: isPhoto ? "#fff" : k.fg }}>
+            <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <span className="absolute left-2.5 top-2.5 rounded-full border border-border bg-surface px-[9px] py-[3px] text-[11px] font-bold text-text">{fileTypeLabel(file)}</span>
         </span>
-        <span className="flex min-w-0 flex-col gap-1.5 p-3">
-          <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{file.title}</span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-muted">
-            {file.category && (
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: file.category.color }} aria-hidden="true" />
-                <span className="truncate">{file.category.name}</span>
-              </span>
-            )}
+        <span className="block px-4 pb-4 pt-3.5">
+          <span className="line-clamp-2 min-h-9 text-sm font-semibold leading-[1.3]">{file.title}</span>
+          <span className="mt-2 block truncate text-xs text-muted">
+            {date}
+            {file.category ? ` · ${file.category.name}` : ""}
           </span>
-          <span className="text-sm text-muted">
-            {fileTypeLabel(file)}, {formatDate(file.docDate ?? file.createdAt.slice(0, 10))}, {formatSize(file.sizeBytes)}
-          </span>
-          {file.event && (
-            <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted">
-              <CalendarDays size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{file.event.name}</span>
-            </span>
-          )}
         </span>
       </button>
-      <button type="button" onClick={() => run(true)} disabled={busy !== null} aria-label={`Télécharger ${file.title}`} className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-muted shadow-sm backdrop-blur transition-colors hover:text-text disabled:opacity-60">
-        <Download size={17} strokeWidth={1.75} aria-hidden="true" />
+      <button type="button" onClick={() => run(true)} disabled={busy !== null} aria-label={`Télécharger ${file.title}`} className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-muted opacity-0 transition-opacity hover:text-text focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100">
+        <Download size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </li>
   );

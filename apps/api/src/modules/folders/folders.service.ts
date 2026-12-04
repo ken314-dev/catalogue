@@ -29,6 +29,12 @@ export async function listFolders(): Promise<Folder[]> {
   return (rows as Row[]).map(toFolder);
 }
 
+// Nombre de fichiers qui ne sont dans aucun dossier.
+export async function countUnfiled(): Promise<number> {
+  const rows = await getDb()`select count(*)::int as n from files where folder_id is null and deleted_at is null`;
+  return (rows[0] as { n: number }).n;
+}
+
 // Crée un dossier (à la racine ou dans un autre), ou renvoie celui qui existe déjà au même endroit avec ce nom.
 export async function createFolder(rawName: unknown, rawParentId: unknown): Promise<{ folder: Folder; created: boolean }> {
   const name = typeof rawName === "string" ? rawName.replace(/\s+/g, " ").trim() : "";

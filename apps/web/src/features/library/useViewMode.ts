@@ -4,13 +4,13 @@ export type ViewMode = "list" | "grid";
 const KEY = "catalogue.library.view";
 
 // Mode d'affichage de la bibliothèque (liste ou grille), mémorisé dans le navigateur.
-// Le stockage du navigateur peut être indisponible (navigation privée) : on retombe alors sur la liste.
+// Le stockage du navigateur peut être indisponible (navigation privée) : on retombe alors sur la grille.
 export function useViewMode(): [ViewMode, (mode: ViewMode) => void] {
   const [mode, setModeState] = useState<ViewMode>(() => {
     try {
-      return localStorage.getItem(KEY) === "grid" ? "grid" : "list";
+      return localStorage.getItem(KEY) === "list" ? "list" : "grid";
     } catch {
-      return "list";
+      return "grid";
     }
   });
   const setMode = useCallback((next: ViewMode) => {

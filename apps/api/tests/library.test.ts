@@ -44,7 +44,7 @@ const search = async (params: Record<string, string>) => {
   const qs = new URLSearchParams({ q: tag, ...params });
   const res = await api(readerToken, "GET", `/files?${qs}`);
   expect(res.status).toBe(200);
-  return (await res.json()) as { files: { id: string; title: string }[]; total: number };
+  return (await res.json()) as { files: { id: string; title: string }[]; total: number; counts: { all: number; document: number; audio: number; image: number } };
 };
 const titles = (r: { files: { title: string }[] }) => r.files.map((f) => f.title);
 
@@ -111,10 +111,25 @@ test.skipIf(!live)("filtres par type, catégorie, événement et thème", async 
   expect(titles(await search({ themeId: theme.id }))).toEqual([`Rapport annuel ${tag}`]);
 });
 
-test.skipIf(!live)("dossiers : un dossier ne montre que ses fichiers directs, « root » ceux sans dossier", async () => {
-  expect(titles(await search({ folder: folderA }))).toEqual([`Rapport annuel ${tag}`]);
+test.skipIf(!live)("dossiers : un dossier montre aussi les fichiers de ses sous-dossiers, « root » ceux sans dossier", async () => {
+  expect(titles(await search({ folder: folderA })).sort()).toEqual([`Prédication du dimanche ${tag}`, `Rapport annuel ${tag}`]);
   expect(titles(await search({ folder: folderSub }))).toEqual([`Prédication du dimanche ${tag}`]);
   expect((await search({ folder: "root" })).total).toBe(2);
+  // Le nombre de fichiers sans dossier est aussi donné avec la liste des dossiers.
+  const list = await (await api(readerToken, "GET", "/folders")).json();
+  expect(list.unfiled).toBeGreaterThanOrEqual(2);
+});
+
+test.skipIf(!live)("compteurs par type : ils suivent les critères, sauf le type lui-même", async () => {
+  const all = await search({});
+  expect(all.counts).toEqual({ all: 4, document: 2, audio: 1, image: 1 });
+  // Choisir un type ne change pas les compteurs des onglets.
+  const audio = await search({ kind: "audio" });
+  expect(audio.total).toBe(1);
+  expect(audio.counts.all).toBe(4);
+  // Un autre critère les change.
+  const inFolder = await search({ folder: folderA });
+  expect(inFolder.counts).toEqual({ all: 2, document: 1, audio: 1, image: 0 });
 });
 
 test.skipIf(!live)("recherche par nom : sans accents, majuscules ignorées, thème et événement compris", async () => {
@@ -168,22 +183,22 @@ test.skipIf(!live)("thème et événement lisibles par identifiant", async () =>
   expect((await api(readerToken, "GET", "/catalog/events/00000000-0000-4000-8000-000000000000")).status).toBe(404);
 });
 
-test.skipIf(!live)("statistiques de l'accueil : totaux par type, 7 jours, consultations (l'ouverture compte, le téléchargement non)", async () => {
+test.skipIf(!live)("statistiques de l'accueil : totaux par type, 30 jours, consultations (l'ouverture compte, le téléchargement non)", async () => {
   const before = await (await api(readerToken, "GET", "/files/stats")).json();
-  expect(before.days.length).toBe(7);
-  expect(before.consultations.length).toBe(7);
+  expect(before.days.length).toBe(30);
+  expect(before.consultations.length).toBe(30);
   for (const kind of ["document", "audio", "image"]) {
-    expect(before.kinds[kind].days.length).toBe(7);
+    expect(before.kinds[kind].days.length).toBe(30);
     expect(before.kinds[kind].total).toBeGreaterThanOrEqual(before.kinds[kind].thisMonth);
   }
   expect(before.kinds.document.total).toBeGreaterThanOrEqual(2);
-  expect(before.kinds.document.days[6]).toBeGreaterThanOrEqual(2); // ajoutés aujourd'hui
+  expect(before.kinds.document.days[29]).toBeGreaterThanOrEqual(2); // ajoutés aujourd'hui
 
   expect((await api(readerToken, "GET", `/files/${ids.rapport}/url`)).status).toBe(200);
   expect((await api(readerToken, "GET", `/files/${ids.rapport}/url`)).status).toBe(200);
   expect((await api(readerToken, "GET", `/files/${ids.rapport}/url?download=1`)).status).toBe(200);
   const after = await (await api(readerToken, "GET", "/files/stats")).json();
-  expect(after.consultations[6] - before.consultations[6]).toBe(2);
+  expect(after.consultations[29] - before.consultations[29]).toBe(2);
 
   expect(after.events.some((e: { id: string; count: number }) => e.id === event.id && e.count === 1)).toBe(true);
 });

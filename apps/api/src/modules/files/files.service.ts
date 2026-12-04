@@ -92,14 +92,37 @@ const toRecord = (r: Row): FileRecord => ({
 // Mots saisis par la personne, rendus inoffensifs pour une recherche "contient" (les % et _ sont des jokers en SQL).
 const likeEscape = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
+// Nombre de fichiers par type pour les critères en cours (hors critère de type : les onglets "Tous, Documents, Audios, Photos").
+export type KindCounts = { all: number; document: number; audio: number; image: number };
+
 // Lit des fichiers avec leur dossier, leur catégorie, leur événement et leurs thèmes.
-// `id` : un seul fichier ; sinon la liste filtrée et triée, par pages.
-async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?: number; filters?: FileFilters; sort?: FileSort }): Promise<{ files: FileRecord[]; total: number }> {
+// `id` : un seul fichier ; sinon la liste filtrée et triée, par pages (avec `withCounts` : le nombre de fichiers de chaque type).
+// Un dossier choisi comprend aussi ses sous-dossiers ; "root" désigne les fichiers sans dossier.
+async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?: number; filters?: FileFilters; sort?: FileSort; withCounts?: boolean }): Promise<{ files: FileRecord[]; total: number; counts?: KindCounts }> {
   const f = opts.filters ?? {};
   const id = opts.id ?? null;
   const q = f.q?.trim() || null;
   const scope = f.folder === undefined ? "all" : f.folder === "root" ? "root" : "folder";
   const folderId = scope === "folder" ? (f.folder as string) : null;
+  const common = sql`
+    f.deleted_at is null
+      and (${id}::uuid is null or f.id = ${id}::uuid)
+      and (${f.categoryId ?? null}::uuid is null or f.category_id = ${f.categoryId ?? null}::uuid)
+      and (${f.eventId ?? null}::uuid is null or f.event_id = ${f.eventId ?? null}::uuid)
+      and (${f.themeId ?? null}::uuid is null or exists (select 1 from file_themes ft where ft.file_id = f.id and ft.theme_id = ${f.themeId ?? null}::uuid))
+      and (${scope}::text = 'all' or (${scope}::text = 'root' and f.folder_id is null)
+           or (${scope}::text = 'folder' and f.folder_id in (
+                with recursive d as (select fo2.id from folders fo2 where fo2.id = ${folderId}::uuid
+                                     union all select c2.id from folders c2 join d on c2.parent_id = d.id)
+                select id from d)))
+      and (${f.from ?? null}::date is null or coalesce(f.doc_date, (f.created_at at time zone 'Africa/Douala')::date) >= ${f.from ?? null}::date)
+      and (${f.to ?? null}::date is null or coalesce(f.doc_date, (f.created_at at time zone 'Africa/Douala')::date) <= ${f.to ?? null}::date)
+      and (${q}::text is null
+           or f.meta_tsv @@ websearch_to_tsquery('public.fr_unaccent'::regconfig, ${q}::text)
+           or lower(public.f_unaccent(f.title)) like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
+           or e.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
+           or exists (select 1 from file_themes ft join themes t on t.id = ft.theme_id
+                      where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))`;
   const rows = await sql`
     select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at,
            f.folder_id, fo.name as folder_name,
@@ -112,27 +135,24 @@ async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?
     left join folders fo on fo.id = f.folder_id
     left join categories c on c.id = f.category_id
     left join events e on e.id = f.event_id
-    where f.deleted_at is null
-      and (${id}::uuid is null or f.id = ${id}::uuid)
+    where ${common}
       and (${f.kind ?? null}::text is null or f.kind::text = ${f.kind ?? null}::text)
-      and (${f.categoryId ?? null}::uuid is null or f.category_id = ${f.categoryId ?? null}::uuid)
-      and (${f.eventId ?? null}::uuid is null or f.event_id = ${f.eventId ?? null}::uuid)
-      and (${f.themeId ?? null}::uuid is null or exists (select 1 from file_themes ft where ft.file_id = f.id and ft.theme_id = ${f.themeId ?? null}::uuid))
-      and (${scope}::text = 'all' or (${scope}::text = 'root' and f.folder_id is null) or (${scope}::text = 'folder' and f.folder_id = ${folderId}::uuid))
-      and (${f.from ?? null}::date is null or coalesce(f.doc_date, (f.created_at at time zone 'Africa/Douala')::date) >= ${f.from ?? null}::date)
-      and (${f.to ?? null}::date is null or coalesce(f.doc_date, (f.created_at at time zone 'Africa/Douala')::date) <= ${f.to ?? null}::date)
-      and (${q}::text is null
-           or f.meta_tsv @@ websearch_to_tsquery('public.fr_unaccent'::regconfig, ${q}::text)
-           or lower(public.f_unaccent(f.title)) like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
-           or e.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
-           or exists (select 1 from file_themes ft join themes t on t.id = ft.theme_id
-                      where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))
     order by (case when ${opts.sort ?? "recent"}::text = 'title' then lower(f.title) end) asc nulls last,
              (case when ${opts.sort ?? "recent"}::text = 'date' then coalesce(f.doc_date, (f.created_at at time zone 'Africa/Douala')::date) end) desc nulls last,
              f.created_at desc
     limit ${opts.limit} offset ${opts.offset ?? 0}`;
   const list = rows as (Row & { total: number })[];
-  return { files: list.map(toRecord), total: list[0]?.total ?? 0 };
+  let counts: KindCounts | undefined;
+  if (opts.withCounts) {
+    const perKind = (await sql`
+      select f.kind::text as kind, count(*)::int as n
+      from files f left join events e on e.id = f.event_id
+      where ${common}
+      group by f.kind`) as { kind: string; n: number }[];
+    const n = (kind: string) => perKind.find((r) => r.kind === kind)?.n ?? 0;
+    counts = { all: perKind.reduce((sum, r) => sum + r.n, 0), document: n("document"), audio: n("audio"), image: n("image") };
+  }
+  return { files: list.map(toRecord), total: list[0]?.total ?? 0, counts };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -203,8 +223,9 @@ export async function createFile(input: { file: File; title: string; description
   }
 }
 
-export async function listFiles(opts: { limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number }> {
-  return selectFiles(getDb(), opts);
+export async function listFiles(opts: { limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
+  const r = await selectFiles(getDb(), { ...opts, withCounts: true });
+  return { files: r.files, total: r.total, counts: r.counts as KindCounts };
 }
 
 const URL_LIFETIME_SECONDS = 300;

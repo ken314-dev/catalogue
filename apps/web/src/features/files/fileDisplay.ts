@@ -37,3 +37,7 @@ export function fileIcon(file: Typed): LucideIcon {
   if (file.kind === "document") return FileText;
   return fileKinds[toUiKind(file.kind)].icon;
 }
+
+// Fond de la carte d'une photo en attendant sa vraie miniature : l'un de trois dégradés, toujours le même pour une photo donnée.
+const PHOTO_GRADIENTS = ["linear-gradient(135deg, #FF9A5C, #D6247F)", "linear-gradient(135deg, #6BA8FF, #7C3AED)", "linear-gradient(135deg, #34D399, #2563D8)"];
+export const photoGradient = (id: string) => PHOTO_GRADIENTS[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % PHOTO_GRADIENTS.length];

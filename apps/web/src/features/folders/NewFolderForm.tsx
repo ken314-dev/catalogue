@@ -27,16 +27,16 @@ export function NewFolderForm({ parentId, parentName, onCreated, onCancel }: { p
   }
 
   return (
-    <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && !busy && onCancel()} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface2/60 p-4">
-      <label htmlFor="new-folder-name" className="text-sm font-semibold">
+    <form onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && !busy && onCancel()} className="mx-1 mb-2 flex flex-col gap-3 rounded-2xl border border-border bg-surface2/60 p-3">
+      <label htmlFor="new-folder-name" className="text-[13px] font-semibold">
         Nouveau dossier {parentName ? `dans « ${parentName} »` : "à la racine"}
       </label>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface px-4 transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_20%,transparent)]">
+      <div className="flex flex-col gap-3">
+        <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_20%,transparent)]">
           <FolderPlus size={19} strokeWidth={1.75} className="shrink-0 text-faint" aria-hidden="true" />
           <input ref={inputRef} id="new-folder-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} disabled={busy} placeholder="Nom du dossier" className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-text outline-none placeholder:text-faint" />
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
             Annuler
           </Button>

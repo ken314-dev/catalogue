@@ -23,3 +23,16 @@ export function deepFileCount(folders: Folder[], id: string): number {
   const self = folders.find((f) => f.id === id);
   return (self?.fileCount ?? 0) + childrenOf(folders, id).reduce((sum, child) => sum + deepFileCount(folders, child.id), 0);
 }
+
+// Tous les dossiers dans l'ordre d'affichage de l'arbre (chaque dossier suivi de ses sous-dossiers), avec leur niveau (0 : premier niveau).
+export function flattenTree(folders: Folder[]): { folder: Folder; depth: number }[] {
+  const out: { folder: Folder; depth: number }[] = [];
+  const walk = (parentId: string | null, depth: number) => {
+    for (const folder of childrenOf(folders, parentId)) {
+      out.push({ folder, depth });
+      if (depth < 8) walk(folder.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}

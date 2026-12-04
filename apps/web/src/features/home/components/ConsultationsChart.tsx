@@ -1,10 +1,20 @@
+import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
-import { Card } from "../../../core/ui/Card";
-import { AddFileButton } from "../../files";
+import { Dropdown } from "../../../core/ui/Dropdown";
+import { AddFileButton, type ApiFileKind, type HomeStats } from "../../files";
 
-const W = 600;
-const H = 220;
-const PAD = 24;
+const W = 640;
+const H = 190;
+const TOP = 24;
+const BOTTOM = 165;
+
+const TYPES: { value: "all" | ApiFileKind; label: string }[] = [
+  { value: "all", label: "Tous les types" },
+  { value: "document", label: "Documents" },
+  { value: "audio", label: "Audios" },
+  { value: "image", label: "Photos" },
+];
 
 // Courbe lissée passant par tous les points.
 function smooth(pts: [number, number][]): string {
@@ -18,63 +28,80 @@ function smooth(pts: [number, number][]): string {
   return d;
 }
 
-// Graphique des consultations : la courbe se révèle de gauche à droite, une seule fois à l'arrivée sur la page.
-export function ConsultationsChart({ labels, values }: { labels: string[]; values: number[] }) {
-  const max = Math.max(...values, 1) * 1.1; // au moins 1 : une semaine sans consultation donne une courbe plate, pas une erreur
-  const pts: [number, number][] = values.map((v, i) => [(i / (values.length - 1)) * W, H - PAD - (v / max) * (H - PAD * 2)]);
+// Graphique des consultations des 30 derniers jours (fichiers ouverts), pour tous les types ou un seul. La courbe se révèle de gauche à droite.
+export function ConsultationsChart({ stats }: { stats: HomeStats }) {
+  const [type, setType] = useState<"all" | ApiFileKind>("all");
+  const values = type === "all" ? stats.consultations : stats.kinds[type].opens;
+  const max = Math.max(...values, 1); // au moins 1 : un mois sans consultation donne une courbe plate, pas une erreur
+  const pts: [number, number][] = values.map((v, i) => [(i / (values.length - 1)) * W, BOTTOM - (v / max) * (BOTTOM - TOP)]);
   const line = smooth(pts);
   const area = `${line} L${W},${H} L0,${H} Z`;
   const last = pts[pts.length - 1];
+  const total = values.reduce((a, b) => a + b, 0);
 
   return (
-    <Card className="flex flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-[22px] border border-border bg-surface p-[22px] shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Consultations</h2>
-          <p className="text-sm text-muted">Fichiers ouverts ces 7 derniers jours</p>
+          <p className="mt-0.5 text-[13px] text-muted">30 derniers jours</p>
         </div>
-        <AddFileButton />
+        <div className="flex items-center gap-3">
+          <Dropdown
+            align="right"
+            panelClassName="w-48"
+            button={({ open, toggle, panelId }) => (
+              <button type="button" onClick={toggle} aria-expanded={open} aria-controls={panelId} className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-text">
+                {TYPES.find((t) => t.value === type)?.label}
+                <ChevronDown size={14} strokeWidth={2} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <ul className="flex flex-col gap-0.5">
+                {TYPES.map((t) => (
+                  <li key={t.value}>
+                    <button type="button" onClick={() => { setType(t.value); close(); }} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-surface2">
+                      {t.label}
+                      {type === t.value && <Check size={16} strokeWidth={2} aria-hidden="true" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Dropdown>
+          <AddFileButton />
+        </div>
       </div>
 
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-52 w-full overflow-visible sm:h-60" role="img" aria-label={`Courbe des consultations des 7 derniers jours : ${values.reduce((a, b) => a + b, 0)} au total`}>
-          <defs>
-            <linearGradient id="chart-stroke" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="var(--c2)" />
-              <stop offset="0.55" stopColor="var(--c1)" />
-              <stop offset="1" stopColor="var(--accent)" />
-            </linearGradient>
-            <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="var(--c1)" stopOpacity="0.28" />
-              <stop offset="1" stopColor="var(--c1)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {[0.25, 0.5, 0.75].map((r) => (
-            <line key={r} x1="0" x2={W} y1={H * r} y2={H * r} stroke="var(--border)" strokeWidth="1" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" />
-          ))}
+      <svg key={type} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Courbe des consultations sur les 30 derniers jours : ${total} au total`} className="mt-4 block h-auto w-full overflow-visible">
+        <defs>
+          <linearGradient id="chart-stroke" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#FF9A5C" />
+            <stop offset="1" stopColor="#E5398F" />
+          </linearGradient>
+          <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#E5398F" stopOpacity="0.22" />
+            <stop offset="1" stopColor="#E5398F" stopOpacity="0" />
+          </linearGradient>
           <clipPath id="chart-reveal">
             <motion.rect x="-10" y="-10" height={H + 20} initial={{ width: 0 }} animate={{ width: W + 20 }} transition={{ duration: 1.3, ease: "easeInOut" }} />
           </clipPath>
-          <g clipPath="url(#chart-reveal)">
-            <path d={area} fill="url(#chart-fill)" />
-            <path d={line} fill="none" stroke="url(#chart-stroke)" strokeWidth="3.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          </g>
-        </svg>
-        <motion.span
-          className="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent"
-          style={{ left: "100%", top: `${(last[1] / H) * 100}%`, boxShadow: "0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent)" }}
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 1.2, type: "spring", stiffness: 400, damping: 18 }}
-          aria-hidden="true"
-        />
-      </div>
-
-      <div className="flex justify-between text-xs text-faint" aria-hidden="true">
-        {labels.map((l) => (
-          <span key={l}>{l}</span>
+        </defs>
+        {[30, 95, 160].map((y) => (
+          <line key={y} x1="0" x2={W} y1={y} y2={y} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         ))}
+        <g clipPath="url(#chart-reveal)">
+          <path d={area} fill="url(#chart-fill)" />
+          <path d={line} fill="none" stroke="url(#chart-stroke)" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </g>
+        <motion.circle cx={last[0]} cy={last[1]} r="6" fill="#FF5C5C" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 1.2, type: "spring", stiffness: 400, damping: 18 }} style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+      </svg>
+
+      <div className="mt-2 flex justify-between text-[13px] text-faint" aria-hidden="true">
+        <span>Il y a 30 jours</span>
+        <span>Aujourd'hui</span>
       </div>
-    </Card>
+    </section>
   );
 }

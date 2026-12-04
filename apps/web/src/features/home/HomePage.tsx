@@ -4,9 +4,9 @@ import { Button } from "../../core/ui/Button";
 import { Card } from "../../core/ui/Card";
 import type { FileKind } from "../../core/ui/fileKinds";
 import { getStats, listFiles, useFilesVersion, type ApiFileKind, type FileRecord, type HomeStats } from "../files";
-import { ApiStatus, DbStatus, StorageStatus } from "../health";
 import { ConsultationsChart } from "./components/ConsultationsChart";
 import { EventsList } from "./components/EventsList";
+import { MobileHome } from "./components/MobileHome";
 import { RecentFiles } from "./components/RecentFiles";
 import { StatCard } from "./components/StatCard";
 
@@ -15,13 +15,6 @@ const KINDS: { api: ApiFileKind; ui: FileKind }[] = [
   { api: "audio", ui: "audio" },
   { api: "image", ui: "photo" },
 ];
-
-// "2026-12-01" devient "Mar" (jour de la semaine abrégé).
-const weekday = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  const short = new Date(y, m - 1, d).toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
-  return short.charAt(0).toUpperCase() + short.slice(1);
-};
 
 // Hauteur des petites barres d'une carte : proportionnelle au jour le plus actif (jamais invisible).
 const barHeights = (days: number[]) => {
@@ -44,7 +37,7 @@ export function HomePage() {
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    Promise.all([getStats(), listFiles({}, "recent", 5, 0)]).then(
+    Promise.all([getStats(), listFiles({}, "recent", 30, 0)]).then(
       ([s, r]) => {
         if (cancelled) return;
         setStats(s);
@@ -68,26 +61,34 @@ export function HomePage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-            {stats
-              ? KINDS.map(({ api, ui }) => {
-                  const k = stats.kinds[api];
-                  return <StatCard key={ui} kind={ui} count={k.total} chip={k.thisMonth > 0 ? `+${k.thisMonth} ce mois` : "Aucun ce mois"} bars={barHeights(k.days)} />;
-                })
-              : KINDS.map(({ ui }) => <Skeleton key={ui} className="h-40 sm:h-48" />)}
-          </div>
-          {stats ? <ConsultationsChart labels={stats.days.map(weekday)} values={stats.consultations} /> : <Skeleton className="h-80" />}
-          {stats ? <EventsList events={stats.events} /> : <Skeleton className="h-40" />}
+      {stats ? (
+        <div className="lg:hidden">
+          <MobileHome stats={stats} recent={recent} />
         </div>
-        {stats ? <RecentFiles files={recent} /> : <Skeleton className="h-96" />}
-      </div>
+      ) : (
+        <div className="flex flex-col gap-3 lg:hidden">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-40" />
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
-        <ApiStatus />
-        <DbStatus />
-        <StorageStatus />
+      <div className="hidden flex-col gap-5 lg:flex">
+        <div className="grid grid-cols-3 gap-5">
+          {stats
+            ? KINDS.map(({ api, ui }) => {
+                const k = stats.kinds[api];
+                return <StatCard key={ui} kind={ui} count={k.total} chip={k.thisMonth > 0 ? `+${k.thisMonth} ce mois` : "Aucun ce mois"} bars={barHeights(k.days.slice(-6))} />;
+              })
+            : KINDS.map(({ ui }) => <Skeleton key={ui} className="h-36" />)}
+        </div>
+        <div className="flex flex-wrap items-start gap-5">
+          <div className="flex min-w-0 flex-[3_1_480px] flex-col gap-5">
+            {stats ? <ConsultationsChart stats={stats} /> : <Skeleton className="h-80" />}
+            {stats ? <EventsList events={stats.events} /> : <Skeleton className="h-40" />}
+          </div>
+          <div className="min-w-0 flex-[2_1_320px]">{stats ? <RecentFiles files={recent} /> : <Skeleton className="h-96" />}</div>
+        </div>
       </div>
     </div>
   );
