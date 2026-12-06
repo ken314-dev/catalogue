@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Check, ChevronDown } from "lucide-react";
-import { ApiError } from "../../../core/api";
 import { Dropdown } from "../../../core/ui/Dropdown";
 import { fileKinds } from "../../../core/ui/fileKinds";
 import { formatDate } from "../../catalog";
-import { fileIcon, fileTypeLabel, openFile, toUiKind, type FileRecord } from "../../files";
+import { fileIcon, fileTypeLabel, filePagePath, toUiKind, type FileRecord } from "../../files";
 
 const DAY = 86_400_000;
 type Period = "week" | "month" | "all";
@@ -16,9 +16,9 @@ const PERIODS: { value: Period; label: string; days: number }[] = [
 const MAX_ROWS = 7;
 
 // Derniers fichiers ajoutés (date d'ajout), sur la période choisie. Au départ : la plus courte période qui contient au moins un fichier.
-// Un clic ouvre le fichier.
+// Un clic ouvre la page du fichier.
 export function RecentFiles({ files }: { files: FileRecord[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
   const [chosen, setChosen] = useState<Period | null>(null);
 
   const inPeriod = (p: Period) => files.filter((f) => Date.now() - new Date(f.createdAt).getTime() <= PERIODS.find((x) => x.value === p)!.days * DAY);
@@ -26,14 +26,7 @@ export function RecentFiles({ files }: { files: FileRecord[] }) {
   const period = chosen ?? auto;
   const shown = inPeriod(period).slice(0, MAX_ROWS);
 
-  async function open(id: string) {
-    setError(null);
-    try {
-      await openFile(id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible d'ouvrir le fichier.");
-    }
-  }
+  const open = (id: string) => navigate(filePagePath(id));
 
   return (
     <section className="overflow-hidden rounded-[22px] border border-border bg-surface shadow-card">
@@ -89,11 +82,6 @@ export function RecentFiles({ files }: { files: FileRecord[] }) {
             );
           })}
         </ul>
-      )}
-      {error && (
-        <p role="alert" className="px-[22px] pb-4 text-sm text-bad">
-          {error}
-        </p>
       )}
     </section>
   );

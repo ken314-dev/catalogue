@@ -5,7 +5,7 @@ import { StorageNotConfiguredError } from "../../core/storage";
 import { requireAuth, requireRole } from "../auth";
 import { isValidDate } from "../catalog";
 import type { AuthEnv } from "../auth/auth.middleware";
-import { createFile, createFileUrl, FileError, listFiles, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
+import { createFile, createFileUrl, FileError, getFile, listFiles, readFileContent, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
 import { bulkFiles, trashFile, updateFile } from "./files.manage";
 import { getHomeStats } from "./files.stats";
 
@@ -125,6 +125,19 @@ filesRoutes.get("/:id/url", async (c) => {
   return c.json(await createFileUrl(id, c.req.query("download") === "1", c.get("user").id));
 });
 
+// GET /files/:id : la fiche d'un fichier (page Aperçu).
+filesRoutes.get("/:id", async (c) => {
+  const file = await getFile(c.req.param("id"));
+  if (!file) throw new FileError(404, "Ce fichier n'existe plus ou a été mis à la corbeille.");
+  return c.json({ file });
+});
+
+// GET /files/:id/content : le contenu d'un PDF, d'une image ou d'un audio, relayé par l'API (pour la visionneuse PDF du site).
+filesRoutes.get("/:id/content", async (c) => {
+  const f = await readFileContent(c.req.param("id"), c.get("user").id);
+  return new Response(f.stream, { headers: { "Content-Type": f.mimeType, "Content-Length": String(f.sizeBytes), "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f.originalName)}`, "Cache-Control": "private, no-store" } });
+});
+
 const actorOf = (c: { get(key: "user"): { id: string; role: "admin" | "contributor" | "reader" } }) => {
   const { id, role } = c.get("user");
   return { id, role };
@@ -138,12 +151,12 @@ filesRoutes.post("/bulk", requireRole("admin", "contributor"), async (c) => {
   return c.json(await bulkFiles({ ids: data.ids, action: data.action, folderId: data.folderId }, actorOf(c)));
 });
 
-// PATCH /files/:id { title?, folderId? } : renomme et/ou déplace un fichier (folderId null : sans dossier). Le contributeur ne touche qu'à ses fichiers.
+// PATCH /files/:id : modifie un fichier. Champs (tous facultatifs, seuls ceux fournis changent) : title, folderId (null : sans dossier), description,
+// categoryId, eventId (null : aucun), themeIds (liste), docDate (null : aucune). Le contributeur ne touche qu'à ses fichiers.
 filesRoutes.patch("/:id", requireRole("admin", "contributor"), async (c) => {
   const body = await c.req.json().catch(() => null);
-  const data = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  if (data.title === undefined && !("folderId" in data)) throw new FileError(400, "Rien à modifier : indique un titre ou un dossier de destination.");
-  return c.json({ file: await updateFile(c.req.param("id"), { title: data.title, folderId: data.folderId, moves: "folderId" in data }, actorOf(c)) });
+  const patch = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+  return c.json({ file: await updateFile(c.req.param("id"), patch, actorOf(c)) });
 });
 
 // DELETE /files/:id : met le fichier à la corbeille (récupérable). Le contributeur ne touche qu'à ses fichiers.

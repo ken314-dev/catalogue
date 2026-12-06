@@ -43,6 +43,18 @@ export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", p
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
+// Contenu brut d'une route authentifiée (le lecteur PDF récupère ainsi le fichier sans passer par un lien public).
+export async function apiGetBytes(path: string): Promise<ArrayBuffer> {
+  const token = getToken();
+  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (res.status === 401 && token) onUnauthorized?.();
+    throw new ApiError(res.status, (data as { error?: string } | null)?.error ?? `Erreur ${res.status}`);
+  }
+  return res.arrayBuffer();
+}
+
 // Variante qui renvoie aussi le code HTTP, pour les routes dont l'erreur (503...) porte une information utile.
 export async function apiGetWithStatus<T>(path: string): Promise<{ status: number; body: T }> {
   const res = await fetch(`${API_URL}${path}`);

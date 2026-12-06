@@ -1,11 +1,9 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Folder } from "lucide-react";
-import { ApiError } from "../../../core/api";
 import { fileKinds, type FileKind } from "../../../core/ui/fileKinds";
 import { HeaderSearch } from "../../../layout/HeaderSearch";
 import { formatDate } from "../../catalog";
-import { AddFileButton, fileIcon, fileTypeLabel, openFile, toUiKind, type FileRecord, type HomeStats } from "../../files";
+import { AddFileButton, fileIcon, fileTypeLabel, filePagePath, toUiKind, type FileRecord, type HomeStats } from "../../files";
 
 const KINDS: { api: "document" | "audio" | "image"; ui: FileKind }[] = [
   { api: "document", ui: "pdf" },
@@ -15,16 +13,9 @@ const KINDS: { api: "document" | "audio" | "image"; ui: FileKind }[] = [
 
 // Accueil du téléphone : recherche, trois tuiles, événements qui défilent, derniers ajouts, bouton « Ajouter » flottant.
 export function MobileHome({ stats, recent }: { stats: HomeStats; recent: FileRecord[] }) {
-  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
-  async function open(id: string) {
-    setError(null);
-    try {
-      await openFile(id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible d'ouvrir le fichier.");
-    }
-  }
+  const open = (id: string) => navigate(filePagePath(id));
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,11 +87,6 @@ export function MobileHome({ stats, recent }: { stats: HomeStats; recent: FileRe
               );
             })}
           </ul>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-bad">
-            {error}
-          </p>
         )}
       </section>
 

@@ -1,5 +1,6 @@
 import { getDb } from "../../core/db";
 import { getStorage } from "../../core/storage";
+import { isValidDate } from "../catalog";
 import { FileError, getFile, type FileRecord } from "./files.service";
 
 // Qui agit : l'administrateur gère tous les fichiers, le contributeur seulement ceux qu'il a ajoutés, le lecteur aucun.
@@ -34,26 +35,78 @@ async function checkFolder(folderId: string | null): Promise<void> {
   if (!UUID.test(folderId) || (await getDb()`select 1 from folders where id = ${folderId}::uuid`).length === 0) throw new FileError(400, "Le dossier de destination n'existe plus.");
 }
 
-// Renomme (title) et/ou déplace (folderId : un dossier, ou null pour « sans dossier ») un fichier. Seuls les champs fournis changent.
-export async function updateFile(id: string, input: { title?: unknown; folderId?: unknown; moves: boolean }, actor: Actor): Promise<FileRecord> {
+export const MAX_THEMES = 10;
+const EDITABLE = ["title", "folderId", "description", "categoryId", "eventId", "themeIds", "docDate"] as const;
+
+// Modifie un fichier : titre, dossier (null : sans dossier), description, catégorie, événement, thèmes, date du document.
+// Seuls les champs présents dans `patch` changent ; un champ présent avec null (ou "") se vide quand c'est permis (tout sauf le titre et la catégorie).
+export async function updateFile(id: string, patch: Record<string, unknown>, actor: Actor): Promise<FileRecord> {
+  if (!EDITABLE.some((k) => k in patch)) throw new FileError(400, "Rien à modifier.");
   const current = await readOwned(id, actor, false);
   const sql = getDb();
+  const has = (k: (typeof EDITABLE)[number]) => k in patch && patch[k] !== undefined;
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
   let title = current.title;
-  if (input.title !== undefined) {
-    title = typeof input.title === "string" ? input.title.replace(/\s+/g, " ").trim() : "";
+  if (has("title")) {
+    title = typeof patch.title === "string" ? patch.title.replace(/\s+/g, " ").trim() : "";
     if (!title) throw new FileError(400, "Donne un titre au fichier.");
     if (title.length > 200) throw new FileError(400, "Le titre est trop long (200 caractères maximum).");
   }
   let folderId = current.folder_id;
-  if (input.moves) {
-    folderId = typeof input.folderId === "string" && input.folderId ? input.folderId : null;
+  if (has("folderId")) {
+    folderId = str(patch.folderId) || null;
     await checkFolder(folderId);
   }
+  const extra: Record<string, unknown> = {}; // champs « fiche » modifiés, pour le journal
+  let description: string | null | undefined;
+  if (has("description")) {
+    if (patch.description !== null && typeof patch.description !== "string") throw new FileError(400, "La description n'est pas valide.");
+    description = str(patch.description) || null;
+    if (description && description.length > 2000) throw new FileError(400, "La description est trop longue (2000 caractères maximum).");
+    extra.description = true;
+  }
+  let categoryId: string | undefined;
+  if (has("categoryId")) {
+    categoryId = str(patch.categoryId);
+    if (!UUID.test(categoryId) || (await sql`select 1 from categories where id = ${categoryId}::uuid`).length === 0) throw new FileError(400, "Choisis une catégorie valide.");
+    extra.categoryId = categoryId;
+  }
+  let eventId: string | null | undefined;
+  if (has("eventId")) {
+    eventId = str(patch.eventId) || null;
+    if (eventId && (!UUID.test(eventId) || (await sql`select 1 from events where id = ${eventId}::uuid`).length === 0)) throw new FileError(400, "L'événement choisi n'existe plus.");
+    extra.eventId = eventId;
+  }
+  let docDate: string | null | undefined;
+  if (has("docDate")) {
+    docDate = str(patch.docDate) || null;
+    if (docDate && !isValidDate(docDate)) throw new FileError(400, "La date du document n'est pas valide.");
+    extra.docDate = docDate;
+  }
+  let themeIds: string[] | undefined;
+  if (has("themeIds")) {
+    if (!Array.isArray(patch.themeIds) || patch.themeIds.some((x) => typeof x !== "string")) throw new FileError(400, "La liste des thèmes n'est pas valide.");
+    themeIds = [...new Set(patch.themeIds as string[])];
+    if (themeIds.length > MAX_THEMES) throw new FileError(400, `Tu peux choisir ${MAX_THEMES} thèmes au maximum.`);
+    for (const t of themeIds) if (!UUID.test(t) || (await sql`select 1 from themes where id = ${t}::uuid`).length === 0) throw new FileError(400, "Un des thèmes choisis n'existe plus.");
+    extra.themes = themeIds.length;
+  }
 
-  await sql`update files set title = ${title}, folder_id = ${folderId}::uuid where id = ${id}::uuid`;
+  await sql.begin(async (tx) => {
+    await tx`update files set title = ${title}, folder_id = ${folderId}::uuid where id = ${id}::uuid`;
+    if (description !== undefined) await tx`update files set description = ${description} where id = ${id}::uuid`;
+    if (categoryId !== undefined) await tx`update files set category_id = ${categoryId}::uuid where id = ${id}::uuid`;
+    if (eventId !== undefined) await tx`update files set event_id = ${eventId}::uuid where id = ${id}::uuid`;
+    if (docDate !== undefined) await tx`update files set doc_date = ${docDate}::date where id = ${id}::uuid`;
+    if (themeIds !== undefined) {
+      await tx`delete from file_themes where file_id = ${id}::uuid`;
+      for (const t of themeIds) await tx`insert into file_themes (file_id, theme_id) values (${id}::uuid, ${t}::uuid)`;
+    }
+  });
   if (title !== current.title) await logAction(actor, "file_rename", id, { from: current.title, to: title });
   if (folderId !== current.folder_id) await logAction(actor, "file_move", id, { from: current.folder_id, to: folderId });
+  if (Object.keys(extra).length > 0) await logAction(actor, "file_edit", id, extra);
   const record = await getFile(id);
   if (!record) throw new FileError(404, "Fichier introuvable.");
   return record;

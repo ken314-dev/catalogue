@@ -5,6 +5,7 @@ import { HomePage } from "../features/home";
 import { LibraryPage } from "../features/library";
 import { SearchPage } from "../features/search";
 import { FavoritesPage } from "../features/favorites";
+import { PreviewPage } from "../features/preview";
 import { TrashPage } from "../features/trash";
 import { AdminPage } from "../features/admin";
 
@@ -19,6 +20,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           <Route path="bibliotheque" element={<LibraryPage />} />
+          <Route path="bibliotheque/fichier/:id" element={<PreviewPage />} />
           <Route path="recherche" element={<SearchPage />} />
           <Route path="favoris" element={<FavoritesPage />} />
 

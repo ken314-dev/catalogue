@@ -1,4 +1,5 @@
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
 import { navItems } from "../app/navigation";
 import { ThemeToggle } from "../core/ui/ThemeToggle";
 import { useUser } from "../features/auth";
@@ -11,12 +12,13 @@ import { usePageHeader } from "./pageHeader";
 export function Header() {
   const { pathname } = useLocation();
   const user = useUser();
-  const { subtitle: pageSubtitle } = usePageHeader();
-  const current = navItems.find((item) => item.to === pathname);
+  const { subtitle: pageSubtitle, title: pageTitle, back } = usePageHeader();
+  // Une page « fille » (le détail d'un fichier : /bibliotheque/fichier/...) garde le menu de sa page mère.
+  const current = navItems.find((item) => item.to === pathname) ?? navItems.find((item) => item.to !== "/" && pathname.startsWith(`${item.to}/`));
   const isHome = pathname === "/" || !current;
   const firstName = user.name.split(" ")[0];
-  const title = isHome ? `Bonjour, ${firstName}` : current.label;
-  const subtitle = isHome ? null : (pageSubtitle ?? current.subtitle ?? null);
+  const title = isHome ? `Bonjour, ${firstName}` : (pageTitle ?? current.label);
+  const subtitle = isHome ? null : (pageSubtitle ?? (pageTitle ? null : current.subtitle) ?? null);
   const showSearch = pathname !== "/recherche";
 
   return (
@@ -39,6 +41,12 @@ export function Header() {
       </div>
 
       <div className="hidden min-w-0 lg:block">
+        {back && (
+          <Link to={back.to} className="mb-2 inline-flex max-w-full items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-text">
+            <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{back.label}</span>
+          </Link>
+        )}
         <h1 className="truncate text-[32px] font-bold tracking-[-0.03em]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>

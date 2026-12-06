@@ -17,6 +17,7 @@ export type FileRecord = {
   event: { id: string; name: string; eventDate: string | null } | null;
   themes: { id: string; name: string }[];
   uploadedBy: string | null;
+  uploadedByName: string | null; // nom de la personne qui a ajouté le fichier
   createdAt: string;
 };
 
@@ -72,6 +73,7 @@ type Row = {
   event_date: string | null;
   themes: { id: string; name: string }[] | string;
   uploaded_by: string | null;
+  uploaded_by_name: string | null;
   created_at: Date | string;
 };
 
@@ -89,6 +91,7 @@ const toRecord = (r: Row): FileRecord => ({
   event: r.event_id ? { id: r.event_id, name: r.event_name ?? "", eventDate: r.event_date } : null,
   themes: typeof r.themes === "string" ? JSON.parse(r.themes) : (r.themes ?? []),
   uploadedBy: r.uploaded_by,
+  uploadedByName: r.uploaded_by_name,
   createdAt: new Date(r.created_at).toISOString(),
 });
 
@@ -127,7 +130,7 @@ async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?
            or exists (select 1 from file_themes ft join themes t on t.id = ft.theme_id
                       where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))`;
   const rows = await sql`
-    select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at, f.uploaded_by,
+    select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at, f.uploaded_by, (select u.name from users u where u.id = f.uploaded_by) as uploaded_by_name,
            f.folder_id, fo.name as folder_name,
            f.category_id, c.name as category_name, c.color as category_color,
            f.event_id, e.name as event_name, e.event_date::text as event_date,
@@ -252,4 +255,17 @@ export async function createFileUrl(id: string, download: boolean, userId: strin
   // Chaque lien demandé est une consultation (alimente le graphique de l'accueil). Une panne du journal ne doit pas empêcher d'ouvrir le fichier.
   await sql`insert into activity_log (user_id, action, file_id, detail) values (${userId}::uuid, ${download ? "download" : "open"}, ${id}::uuid, null)`.catch((err: unknown) => console.error("journal :", err));
   return { url, expiresIn: URL_LIFETIME_SECONDS };
+}
+
+// Le contenu d'un fichier affichable (PDF, image, audio), relayé par l'API pour que la visionneuse PDF du site puisse le lire sans réglage CORS du stockage.
+// Chaque lecture compte comme une consultation.
+export async function readFileContent(id: string, userId: string): Promise<{ stream: ReadableStream<Uint8Array>; mimeType: string; sizeBytes: number; originalName: string }> {
+  if (!UUID.test(id)) throw new FileError(404, "Fichier introuvable.");
+  const sql = getDb();
+  const rows = await sql`select storage_key, original_name, mime_type, size_bytes from files where id = ${id}::uuid and deleted_at is null limit 1`;
+  if (rows.length === 0) throw new FileError(404, "Fichier introuvable.");
+  const r = rows[0] as { storage_key: string; original_name: string; mime_type: string; size_bytes: string | number };
+  if (!isViewableInBrowser(r.mime_type)) throw new FileError(400, "Ce type de fichier ne s'affiche pas dans le navigateur : télécharge-le.");
+  await sql`insert into activity_log (user_id, action, file_id, detail) values (${userId}::uuid, 'open', ${id}::uuid, null)`.catch((err: unknown) => console.error("journal :", err));
+  return { stream: getStorage().file(r.storage_key).stream(), mimeType: r.mime_type, sizeBytes: Number(r.size_bytes), originalName: r.original_name };
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertCircle, CalendarDays, CheckCircle2, ExternalLink, FileText, Loader2, Type, UploadCloud, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ApiError } from "../../core/api";
@@ -7,7 +8,7 @@ import { fileKinds } from "../../core/ui/fileKinds";
 import { TextField } from "../../core/ui/TextField";
 import { CategoryPicker, EventPicker, formatDate, ThemePicker, type CatalogEvent, type Theme } from "../catalog";
 import { FolderPicker } from "../folders";
-import { ACCEPTED_EXTENSIONS, DOCUMENT_EXTENSIONS, MAX_UPLOAD_MB, openFile, uploadFile } from "./filesApi";
+import { ACCEPTED_EXTENSIONS, DOCUMENT_EXTENSIONS, filePagePath, MAX_UPLOAD_MB, uploadFile } from "./filesApi";
 import { formatSize, titleFromFileName, toUiKind, type ApiFileKind, type FileRecord } from "./types";
 
 type Phase = "idle" | "uploading" | "done";
@@ -35,7 +36,7 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FileRecord | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [opening, setOpening] = useState(false);
+  const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // Tant que la personne n'a pas écrit elle-même le titre ou la date, on les propose automatiquement.
@@ -118,16 +119,10 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
     }
   }
 
-  async function openResult() {
+  function openResult() {
     if (!result) return;
-    setOpening(true);
-    try {
-      await openFile(result.id);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible d'ouvrir le fichier.");
-    } finally {
-      setOpening(false);
-    }
+    onClose();
+    navigate(filePagePath(result.id));
   }
 
   const SelectedIcon = file ? fileKinds[toUiKind(guessKind(file.name))].icon : UploadCloud;
@@ -193,7 +188,7 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
                   <Button variant="ghost" onClick={reset}>
                     Ajouter un autre
                   </Button>
-                  <Button variant="outline" icon={opening ? Loader2 : ExternalLink} onClick={openResult} disabled={opening}>
+                  <Button variant="outline" icon={ExternalLink} onClick={openResult}>
                     Ouvrir le fichier
                   </Button>
                 </div>
