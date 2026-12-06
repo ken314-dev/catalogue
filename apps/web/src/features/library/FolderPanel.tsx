@@ -83,7 +83,7 @@ export function FolderPanel({
   });
 
   return (
-    <nav aria-label="Dossiers" className="w-full shrink-0 rounded-[22px] border border-border bg-surface px-3.5 py-[18px] shadow-card lg:w-60">
+    <nav aria-label="Dossiers" className="w-full shrink-0 rounded-[22px] border border-border bg-surface px-3.5 py-[18px] shadow-card lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100dvh-9rem)] lg:w-[280px] lg:flex-col">
       <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
         <button type="button" onClick={() => setMobileOpen((o) => !o)} aria-expanded={mobileOpen} className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-muted lg:hidden">
           <span className="shrink-0">Dossier :</span>
@@ -111,7 +111,7 @@ export function FolderPanel({
         />
       )}
 
-      <div className={`${mobileOpen ? "flex" : "hidden"} max-h-[60vh] flex-col gap-1 overflow-y-auto lg:flex lg:max-h-[calc(100dvh-22rem)]`}>
+      <div className={`${mobileOpen ? "flex" : "hidden"} max-h-[60vh] flex-col gap-1 overflow-y-auto lg:flex lg:max-h-none lg:min-h-0 lg:flex-1`}>
         <button type="button" onClick={() => pick(null)} aria-current={selected === null ? "page" : undefined} className={`${row} px-3 py-2.5 font-semibold ${over === "all" ? dropOk : selected === null ? active : "border-transparent text-muted hover:bg-surface2 hover:text-text"}`} {...dropProps(null, "all", false)}>
           <span className="truncate">Tous les fichiers</span>
           <span className="shrink-0 text-xs text-muted">{total}</span>
@@ -155,6 +155,7 @@ function FolderRow({ folder, depth, isSelected, highlighted, count, canEdit, men
         type="button"
         onClick={onPick}
         aria-current={isSelected ? "page" : undefined}
+        title={folder.name}
         className={`${row} py-2 pr-3 [@media(hover:none)]:pr-10 ${depth === 0 ? "py-2.5" : ""} ${highlighted ? dropOk : isSelected ? active : idle}`}
         style={{ paddingLeft: depth === 0 ? 12 : 28 + (depth - 1) * 16 }}
       >
