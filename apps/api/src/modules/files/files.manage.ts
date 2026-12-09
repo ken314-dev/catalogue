@@ -107,7 +107,7 @@ export async function updateFile(id: string, patch: Record<string, unknown>, act
   if (title !== current.title) await logAction(actor, "file_rename", id, { from: current.title, to: title });
   if (folderId !== current.folder_id) await logAction(actor, "file_move", id, { from: current.folder_id, to: folderId });
   if (Object.keys(extra).length > 0) await logAction(actor, "file_edit", id, extra);
-  const record = await getFile(id);
+  const record = await getFile(id, actor.id);
   if (!record) throw new FileError(404, "Fichier introuvable.");
   return record;
 }
@@ -188,18 +188,19 @@ export async function restoreFile(id: string, actor: Actor): Promise<FileRecord>
   if (twin.length > 0) throw new FileError(409, `Un fichier identique existe déjà dans le catalogue : « ${twin[0].title} ». Supprime-le définitivement ou garde celui-là.`);
   await sql`update files set deleted_at = null, deleted_by = null where id = ${id}::uuid`;
   await logAction(actor, "file_restore", id, { title: current.title });
-  const record = await getFile(id);
+  const record = await getFile(id, actor.id);
   if (!record) throw new FileError(404, "Fichier introuvable.");
   return record;
 }
 
 // Efface définitivement des fichiers de la corbeille : d'abord le fichier lui-même (stockage), puis sa fiche. Irréversible.
-async function purge(rows: { id: string; storage_key: string; title: string }[], actor: Actor): Promise<number> {
+async function purge(rows: { id: string; storage_key: string; thumb_key: string | null; title: string }[], actor: Actor): Promise<number> {
   const sql = getDb();
   const storage = getStorage();
   let n = 0;
   for (const row of rows) {
     await storage.delete(row.storage_key);
+    if (row.thumb_key) await storage.delete(row.thumb_key).catch(() => {});
     await sql`delete from files where id = ${row.id}::uuid and deleted_at is not null`;
     await logAction(actor, "file_purge", row.id, { title: row.title });
     n++;
@@ -209,13 +210,13 @@ async function purge(rows: { id: string; storage_key: string; title: string }[],
 
 export async function purgeFile(id: string, actor: Actor): Promise<void> {
   await readOwned(id, actor, true);
-  const rows = (await getDb()`select id, storage_key, title from files where id = ${id}::uuid and deleted_at is not null`) as { id: string; storage_key: string; title: string }[];
+  const rows = (await getDb()`select id, storage_key, thumb_key, title from files where id = ${id}::uuid and deleted_at is not null`) as { id: string; storage_key: string; thumb_key: string | null; title: string }[];
   await purge(rows, actor);
 }
 
 // Vide toute la corbeille (administrateur). Renvoie le nombre de fichiers effacés.
 export async function emptyTrash(actor: Actor): Promise<number> {
   if (actor.role !== "admin") throw new FileError(403, "Seul l'administrateur peut vider la corbeille.");
-  const rows = (await getDb()`select id, storage_key, title from files where deleted_at is not null`) as { id: string; storage_key: string; title: string }[];
+  const rows = (await getDb()`select id, storage_key, thumb_key, title from files where deleted_at is not null`) as { id: string; storage_key: string; thumb_key: string | null; title: string }[];
   return purge(rows, actor);
 }

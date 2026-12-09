@@ -5,6 +5,7 @@ import { ApiError } from "../../core/api";
 import { FloatingMenu, MoreButton, useContextMenu } from "../../core/ui/FloatingMenu";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { formatDate } from "../catalog";
+import { FavoriteButton, useFavorite } from "./FavoriteButton";
 import { fileIcon, fileTypeLabel } from "./fileDisplay";
 import { fileMenuItems, type FileExplorer } from "./fileMenu";
 import { filePagePath, openFile } from "./filesApi";
@@ -20,6 +21,7 @@ export function FileRow({ file, onError, explorer }: { file: FileRecord; onError
   const k = fileKinds[toUiKind(file.kind)];
   const Icon = fileIcon(file);
   const canSelect = !!explorer?.canManage;
+  const fav = useFavorite(file, onError);
 
   // « Ouvrir » affiche la page du fichier (lecteur et fiche) ; seul le téléchargement passe par un lien temporaire.
   const open = () => navigate(filePagePath(file.id));
@@ -57,6 +59,7 @@ export function FileRow({ file, onError, explorer }: { file: FileRecord; onError
         <span className="min-w-0 flex-[1_1_110px] text-[13px] text-muted">{formatDate(file.docDate ?? file.createdAt.slice(0, 10))}</span>
         <span className="w-[60px] shrink-0 text-right text-[13px] font-bold">{fileTypeLabel(file)}</span>
       </button>
+      <FavoriteButton favorite={fav.favorite} onToggle={fav.toggle} title={file.title} className={`h-10 w-10 shrink-0 hover:bg-surface2 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${fav.favorite ? "opacity-100" : "opacity-0"}`} />
       <button type="button" onClick={download} disabled={busy !== null} aria-label={`Télécharger ${file.title}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-text disabled:opacity-60">
         <Download size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>

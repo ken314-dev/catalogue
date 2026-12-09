@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, Download, FileQuestion, Loader2, Trash2 } from "lucide-react";
+import { ChevronLeft, Download, FileQuestion, Loader2, Star, Trash2 } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { Button } from "../../core/ui/Button";
 import { ConfirmDialog } from "../../core/ui/ConfirmDialog";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { usePageTitle } from "../../layout/pageHeader";
 import { useUser } from "../auth";
-import { fileIcon, fileTypeLabel, filePagePath, formatSize, getFile, listFiles, openFile, toUiKind, trashFile, useFilesVersion, useNotifyFilesChanged, type FileRecord } from "../files";
+import { fileIcon, fileTypeLabel, filePagePath, formatSize, getFile, getFileBytes, listFiles, makeThumbnail, openFile, thumbnailFromSource, toUiKind, trashFile, uploadThumbnail, useFavorite, useFilesVersion, useNotifyFilesChanged, type FileRecord } from "../files";
 import { pathLabel, useFolders } from "../folders";
 import { AudioPlayer } from "./AudioPlayer";
 import { EditFileDialog } from "./EditFileDialog";
@@ -32,6 +32,8 @@ export function PreviewPage() {
   const [downloading, setDownloading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
+  const fav = useFavorite(file, setActionError);
+  const triedThumb = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +63,27 @@ export function PreviewPage() {
       cancelled = true;
     };
   }, [imageFolder, version]);
+
+  // Anciens fichiers sans miniature : la première personne autorisée qui ouvre un PDF ou une photo la crée (une seule tentative par fichier).
+  const canWrite = user.role !== "reader";
+  const needsThumb = !!file && canWrite && !file.thumbUrl && triedThumb.current !== file.id;
+  const saveThumb = (fileId: string, blob: Blob | null) => {
+    if (!blob) return;
+    uploadThumbnail(fileId, blob)
+      .then(() => getFile(fileId))
+      .then((fresh) => setFile((cur) => (cur && cur.id === fresh.id ? { ...cur, thumbUrl: fresh.thumbUrl } : cur)))
+      .catch(() => {});
+  };
+  useEffect(() => {
+    if (!file || file.kind !== "image" || !needsThumb) return;
+    triedThumb.current = file.id;
+    const { id: fileId, mimeType } = file;
+    getFileBytes(fileId, false)
+      .then((bytes) => makeThumbnail(new Blob([bytes], { type: mimeType }), mimeType))
+      .then((blob) => saveThumb(fileId, blob))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file?.id, file?.kind, needsThumb]);
 
   const path = pathLabel(folders, file?.folder?.id ?? null);
   const back = useMemo(() => ({ to: file?.folder ? `/bibliotheque?dossier=${file.folder.id}` : "/bibliotheque", label: ["Bibliothèque", path || file?.folder?.name].filter(Boolean).join(" / ") }), [file?.folder, path]);
@@ -120,7 +143,17 @@ export function PreviewPage() {
         ) : file.kind === "image" ? (
           <PhotoViewer key={file.id} fileId={file.id} title={file.title} nav={{ index: Math.max(at, 0), total: photos.length, onPrev: at > 0 ? go(at - 1) : null, onNext: at >= 0 && at < photos.length - 1 ? go(at + 1) : null }} />
         ) : isPdf ? (
-          <PdfViewer key={file.id} fileId={file.id} title={file.title} onPages={setPages} />
+          <PdfViewer
+            key={file.id}
+            fileId={file.id}
+            title={file.title}
+            onPages={setPages}
+            onFirstPage={(canvas) => {
+              if (!needsThumb) return;
+              triedThumb.current = file.id;
+              void thumbnailFromSource(canvas).then((blob) => saveThumb(file.id, blob));
+            }}
+          />
         ) : (
           <div className="flex flex-col items-center gap-4 rounded-[22px] border border-border bg-surface px-6 py-14 text-center shadow-card">
             <span className="flex h-20 w-20 items-center justify-center rounded-full" style={{ background: fileKinds[kind].bg, color: fileKinds[kind].fg }}>
@@ -147,10 +180,16 @@ export function PreviewPage() {
           <h2 id="actions-title" className="text-[17px] font-bold tracking-tight">
             Actions
           </h2>
-          <button type="button" onClick={download} disabled={downloading} className="flex items-center justify-center gap-2 rounded-xl border border-text px-3.5 py-[11px] text-sm font-semibold text-text transition-colors hover:bg-surface2 disabled:opacity-60">
-            {downloading ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} strokeWidth={2} aria-hidden="true" />}
-            Télécharger
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            <button type="button" onClick={download} disabled={downloading} className="flex flex-[1_1_130px] items-center justify-center gap-2 rounded-xl border border-text px-3.5 py-[11px] text-sm font-semibold text-text transition-colors hover:bg-surface2 disabled:opacity-60">
+              {downloading ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} strokeWidth={2} aria-hidden="true" />}
+              Télécharger
+            </button>
+            <button type="button" onClick={fav.toggle} aria-pressed={fav.favorite} className="flex flex-[1_1_110px] items-center justify-center gap-2 rounded-xl border border-border bg-surface2 px-3.5 py-[11px] text-sm font-semibold text-text transition-colors hover:border-muted">
+              <Star size={16} strokeWidth={1.75} aria-hidden="true" className={fav.favorite ? "fill-accent text-accent" : ""} />
+              Favori
+            </button>
+          </div>
           {canManage && (
             <button type="button" onClick={() => setTrashing(true)} className="flex items-center justify-center gap-2 rounded-xl border border-border px-3.5 py-[11px] text-sm font-semibold text-accent-text transition-colors hover:bg-surface2">
               <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />

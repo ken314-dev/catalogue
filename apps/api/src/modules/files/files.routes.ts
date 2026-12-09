@@ -5,9 +5,10 @@ import { StorageNotConfiguredError } from "../../core/storage";
 import { requireAuth, requireRole } from "../auth";
 import { isValidDate } from "../catalog";
 import type { AuthEnv } from "../auth/auth.middleware";
-import { createFile, createFileUrl, FileError, getFile, listFiles, readFileContent, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
+import { createFile, createFileUrl, FileError, getFile, listFiles, readFileContent, setFavorite, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
 import { bulkFiles, trashFile, updateFile } from "./files.manage";
 import { getHomeStats } from "./files.stats";
+import { saveThumbnailBytes } from "./files.thumbs";
 
 export const filesRoutes = new Hono<AuthEnv>();
 
@@ -64,7 +65,8 @@ filesRoutes.post("/", requireRole("admin", "contributor"), async (c) => {
   const description = typeof form?.description === "string" && form.description.trim() ? form.description.trim().slice(0, 2000) : null;
 
   const meta = readMetadata(form);
-  const record = await createFile({ file, title, description, meta, userId: c.get("user").id, maxBytes });
+  const thumbnail = form?.thumbnail instanceof File ? form.thumbnail : null;
+  const record = await createFile({ file, thumbnail, title, description, meta, userId: c.get("user").id, maxBytes });
   return c.json({ file: record }, 201);
 });
 
@@ -100,18 +102,19 @@ function readFilters(query: Record<string, string>): FileFilters {
     folder: folder || undefined,
     from: date("from"),
     to: date("to"),
+    favorite: query.favorite === "1" || undefined,
   };
 }
 
 // GET /files : la bibliothèque, par pages, avec le nombre de fichiers de chaque type (counts) pour les critères en cours, type exclu.
-// Critères (tous facultatifs) : q, kind, categoryId, eventId, themeId, folder (identifiant, avec ses sous-dossiers, ou "root" pour les fichiers sans dossier), from, to ; tri : sort=recent|title|date.
+// Critères (tous facultatifs) : favorite=1 (mes favoris), q, kind, categoryId, eventId, themeId, folder (identifiant, avec ses sous-dossiers, ou "root" pour les fichiers sans dossier), from, to ; tri : sort=recent|title|date.
 filesRoutes.get("/", async (c) => {
   const query = c.req.query();
   const limit = Math.min(Math.max(Number(query.limit ?? 24) || 24, 1), 100);
   const offset = Math.max(Number(query.offset ?? 0) || 0, 0);
   const sort = (query.sort as FileSort) ?? "recent";
   if (!SORTS.includes(sort)) throw new FileError(400, "Le tri demandé n'existe pas.");
-  const { files, total, counts } = await listFiles({ limit, offset, filters: readFilters(query), sort });
+  const { files, total, counts } = await listFiles({ userId: c.get("user").id, limit, offset, filters: readFilters(query), sort });
   return c.json({ files, total, counts });
 });
 
@@ -127,15 +130,37 @@ filesRoutes.get("/:id/url", async (c) => {
 
 // GET /files/:id : la fiche d'un fichier (page Aperçu).
 filesRoutes.get("/:id", async (c) => {
-  const file = await getFile(c.req.param("id"));
+  const file = await getFile(c.req.param("id"), c.get("user").id);
   if (!file) throw new FileError(404, "Ce fichier n'existe plus ou a été mis à la corbeille.");
   return c.json({ file });
 });
 
-// GET /files/:id/content : le contenu d'un PDF, d'une image ou d'un audio, relayé par l'API (pour la visionneuse PDF du site).
+// GET /files/:id/content (?log=0 : sans compter de consultation) : le contenu d'un PDF, d'une image ou d'un audio, relayé par l'API (pour la visionneuse PDF du site).
 filesRoutes.get("/:id/content", async (c) => {
-  const f = await readFileContent(c.req.param("id"), c.get("user").id);
+  const f = await readFileContent(c.req.param("id"), c.get("user").id, c.req.query("log") !== "0");
   return new Response(f.stream, { headers: { "Content-Type": f.mimeType, "Content-Length": String(f.sizeBytes), "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f.originalName)}`, "Cache-Control": "private, no-store" } });
+});
+
+// PUT /files/:id/favorite et DELETE /files/:id/favorite : ajoute ou retire le fichier des favoris de la personne connectée (tous les rôles).
+filesRoutes.put("/:id/favorite", async (c) => {
+  if (!(await setFavorite(c.req.param("id"), c.get("user").id, true))) throw new FileError(404, "Ce fichier n'existe plus ou a été mis à la corbeille.");
+  return c.json({ favorite: true });
+});
+filesRoutes.delete("/:id/favorite", async (c) => {
+  if (!(await setFavorite(c.req.param("id"), c.get("user").id, false))) throw new FileError(404, "Ce fichier n'existe plus ou a été mis à la corbeille.");
+  return c.json({ favorite: false });
+});
+
+// PUT /files/:id/thumbnail (multipart : thumbnail, un JPEG de 300 Ko au plus) : enregistre la miniature d'un PDF ou d'une photo.
+// Le site l'envoie à l'ouverture d'un ancien fichier qui n'en a pas encore.
+filesRoutes.put("/:id/thumbnail", requireRole("admin", "contributor"), async (c) => {
+  const id = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new FileError(404, "Fichier introuvable.");
+  const form = await c.req.parseBody().catch(() => null);
+  const thumb = form?.thumbnail;
+  if (!(thumb instanceof File)) throw new FileError(400, "Aucune miniature reçue.");
+  await saveThumbnailBytes(id, new Uint8Array(await thumb.arrayBuffer()));
+  return c.json({ ok: true });
 });
 
 const actorOf = (c: { get(key: "user"): { id: string; role: "admin" | "contributor" | "reader" } }) => {

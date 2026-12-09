@@ -2,18 +2,20 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { ApiError } from "../../core/api";
+import { API_URL } from "../../core/config";
 import { FloatingMenu, MoreButton, useContextMenu } from "../../core/ui/FloatingMenu";
 import { fileKinds } from "../../core/ui/fileKinds";
 import { formatDate } from "../catalog";
+import { FavoriteButton, useFavorite } from "./FavoriteButton";
 import { fileIcon, fileTypeLabel, photoGradient } from "./fileDisplay";
 import { fileMenuItems, type FileExplorer } from "./fileMenu";
 import { filePagePath, openFile } from "./filesApi";
 import { SelectBox } from "./SelectBox";
 import { toUiKind, type FileRecord } from "./types";
 
-// Un fichier en carte (affichage en grille) : zone du haut avec l'icône du type (plus tard : la miniature), badge du format,
+// Un fichier en carte (affichage en grille) : zone du haut avec la miniature (PDF et photos) ou l'icône du type, badge du format,
 // titre sur 2 lignes, puis « date · catégorie ». Un clic ouvre le fichier (ou le sélectionne si d'autres le sont) ;
-// en haut à droite : le menu « ⋯ » (aussi au clic droit) et le téléchargement ; en bas à gauche : la case de sélection.
+// en haut à droite : le menu « ⋯ » (aussi au clic droit) et le téléchargement ; en bas de la zone du haut : la case de sélection (à gauche) et l'étoile des favoris (à droite).
 export function FileCard({ file, onError, explorer }: { file: FileRecord; onError: (message: string) => void; explorer?: FileExplorer }) {
   const [busy, setBusy] = useState<"download" | null>(null);
   const navigate = useNavigate();
@@ -23,6 +25,9 @@ export function FileCard({ file, onError, explorer }: { file: FileRecord; onErro
   const Icon = fileIcon(file);
   const isPhoto = kind === "photo";
   const canSelect = !!explorer?.canManage;
+  const fav = useFavorite(file, onError);
+  const [thumbBroken, setThumbBroken] = useState(false);
+  const thumb = file.thumbUrl && !thumbBroken ? `${API_URL}${file.thumbUrl}` : null;
 
   // « Ouvrir » affiche la page du fichier (lecteur et fiche) ; seul le téléchargement passe par un lien temporaire.
   const open = () => navigate(filePagePath(file.id));
@@ -50,9 +55,13 @@ export function FileCard({ file, onError, explorer }: { file: FileRecord; onErro
         className={`block w-full overflow-hidden rounded-[20px] border bg-surface text-left shadow-card transition-colors hover:border-muted disabled:opacity-60 ${explorer?.selected ? "border-accent ring-2 ring-accent/50" : "border-border"}`}
       >
         <span className="relative flex h-[124px] items-center justify-center" style={{ background: isPhoto ? photoGradient(file.id) : "var(--surface2)" }}>
-          <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110" style={{ background: isPhoto ? "rgba(255,255,255,0.22)" : k.bg, color: isPhoto ? "#fff" : k.fg }}>
-            <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
-          </span>
+          {thumb ? (
+            <img src={thumb} alt="" loading="lazy" draggable={false} onError={() => setThumbBroken(true)} className="absolute inset-0 h-full w-full object-cover object-top" />
+          ) : (
+            <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-110" style={{ background: isPhoto ? "rgba(255,255,255,0.22)" : k.bg, color: isPhoto ? "#fff" : k.fg }}>
+              <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+          )}
           <span className="absolute left-2.5 top-2.5 rounded-full border border-border bg-surface px-[9px] py-[3px] text-[11px] font-bold text-text">{fileTypeLabel(file)}</span>
         </span>
         <span className="block px-4 pb-4 pt-3.5">
@@ -64,6 +73,7 @@ export function FileCard({ file, onError, explorer }: { file: FileRecord; onErro
         </span>
       </button>
       {canSelect && explorer && <SelectBox checked={explorer.selected} visible={explorer.selecting} label={`Sélectionner ${file.title}`} onToggle={explorer.onToggle} className="absolute left-2.5 top-[90px]" />}
+      <FavoriteButton favorite={fav.favorite} onToggle={fav.toggle} title={file.title} className={`absolute right-2.5 top-[88px] h-8 w-8 border border-border bg-surface transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${fav.favorite ? "opacity-100" : "opacity-0"}`} />
       <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <MoreButton items={items} label={`Actions pour ${file.title}`} className="h-8 w-8 border border-border bg-surface" />
         <button type="button" onClick={download} disabled={busy !== null} aria-label={`Télécharger ${file.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-muted transition-colors hover:text-text disabled:opacity-60">

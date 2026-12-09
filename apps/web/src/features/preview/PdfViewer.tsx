@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Maximize2, Minimize2 } from "lucide-react";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { ApiError } from "../../core/api";
+import { loadPdfjs } from "../../core/pdf";
 import { getFileBytes } from "../files";
 
 const MAX_PAGE_WIDTH = 900;
 
 // Lecteur PDF : pdf.js dessine une page à la fois dans un canvas. Les octets viennent de l'API (route authentifiée),
 // donc rien à configurer côté stockage. Barre du haut : page précédente / suivante et plein écran (flèches du clavier aussi).
-export function PdfViewer({ fileId, title, onPages }: { fileId: string; title: string; onPages: (count: number) => void }) {
+export function PdfViewer({ fileId, title, onPages, onFirstPage }: { fileId: string; title: string; onPages: (count: number) => void; onFirstPage?: (canvas: HTMLCanvasElement) => void }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -21,6 +21,8 @@ export function PdfViewer({ fileId, title, onPages }: { fileId: string; title: s
   const canvas = useRef<HTMLCanvasElement>(null);
   const onPagesRef = useRef(onPages);
   onPagesRef.current = onPages;
+  const onFirstPageRef = useRef(onFirstPage);
+  onFirstPageRef.current = onFirstPage;
   const pages = doc?.numPages ?? 0;
 
   // Chargement du document.
@@ -32,8 +34,7 @@ export function PdfViewer({ fileId, title, onPages }: { fileId: string; title: s
     setPage(1);
     (async () => {
       try {
-        const [pdfjs, bytes] = await Promise.all([import("pdfjs-dist"), getFileBytes(fileId)]);
-        pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+        const [pdfjs, bytes] = await Promise.all([loadPdfjs(), getFileBytes(fileId)]);
         task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
         const loaded = await task.promise;
         if (cancelled) return void task.destroy();
@@ -87,7 +88,10 @@ export function PdfViewer({ fileId, title, onPages }: { fileId: string; title: s
         el.style.height = `${Math.floor(css.height)}px`;
         task = p.render({ canvas: el, viewport: view });
         await task.promise;
-        if (!cancelled) setRendering(false);
+        if (!cancelled) {
+          setRendering(false);
+          if (page === 1) onFirstPageRef.current?.(el);
+        }
       } catch {
         // dessin interrompu par un changement de page ou de taille : le suivant prend le relais
       }

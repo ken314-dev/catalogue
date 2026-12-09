@@ -18,6 +18,8 @@ export type FileRecord = {
   themes: { id: string; name: string }[];
   uploadedBy: string | null; // qui a ajouté le fichier (le contributeur ne gère que les siens)
   uploadedByName: string | null;
+  favorite: boolean; // dans MES favoris
+  thumbUrl: string | null; // chemin signé de la miniature (à placer derrière l'adresse de l'API), ou null
   createdAt: string;
 };
 
@@ -31,6 +33,7 @@ export type FileFilters = {
   folder?: string; // identifiant d'un dossier, ou "root" pour les fichiers sans dossier
   from?: string;
   to?: string;
+  favorite?: boolean; // seulement mes favoris
 };
 export type FileSort = "recent" | "title" | "date";
 

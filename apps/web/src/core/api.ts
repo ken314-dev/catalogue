@@ -20,7 +20,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -41,6 +41,7 @@ async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: str
 export const apiGet = <T>(path: string) => request<T>("GET", path);
 export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", path, body);
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
+export const apiPut = <T>(path: string, body?: unknown) => request<T>("PUT", path, body);
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
 // Contenu brut d'une route authentifiée (le lecteur PDF récupère ainsi le fichier sans passer par un lien public).
@@ -62,11 +63,11 @@ export async function apiGetWithStatus<T>(path: string): Promise<{ status: numbe
 }
 
 // Envoi d'un formulaire (fichier) avec suivi de progression : fetch ne sait pas le faire, XMLHttpRequest oui.
-export function apiUpload<T>(path: string, form: FormData, onProgress?: (ratio: number) => void): Promise<T> {
+export function apiUpload<T>(path: string, form: FormData, onProgress?: (ratio: number) => void, method: "POST" | "PUT" = "POST"): Promise<T> {
   return new Promise((resolve, reject) => {
     const token = getToken();
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${API_URL}${path}`);
+    xhr.open(method, `${API_URL}${path}`);
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
     xhr.onload = () => {

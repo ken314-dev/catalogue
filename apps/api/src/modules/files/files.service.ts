@@ -1,6 +1,7 @@
 import type { SQL } from "bun";
 import { getDb } from "../../core/db";
 import { getStorage } from "../../core/storage";
+import { thumbPath, saveThumbnailBytes } from "./files.thumbs";
 import { contentMatches, detectKind, isViewableInBrowser, safeFileName, type FileKind } from "./files.rules";
 
 export type FileRecord = {
@@ -18,6 +19,8 @@ export type FileRecord = {
   themes: { id: string; name: string }[];
   uploadedBy: string | null;
   uploadedByName: string | null; // nom de la personne qui a ajouté le fichier
+  favorite: boolean; // dans les favoris de la personne qui consulte
+  thumbUrl: string | null; // chemin signé de la miniature (valable environ une heure), ou null s'il n'y en a pas
   createdAt: string;
 };
 
@@ -40,6 +43,7 @@ export type FileFilters = {
   folder?: "root" | string; // "root" : fichiers sans dossier ; sinon l'identifiant d'un dossier
   from?: string; // AAAA-MM-JJ, sur la date du document (à défaut, la date d'ajout)
   to?: string;
+  favorite?: boolean; // seulement les favoris de la personne qui consulte
 };
 export type FileSort = "recent" | "title" | "date";
 
@@ -74,6 +78,8 @@ type Row = {
   themes: { id: string; name: string }[] | string;
   uploaded_by: string | null;
   uploaded_by_name: string | null;
+  favorite: boolean;
+  has_thumb: boolean;
   created_at: Date | string;
 };
 
@@ -92,6 +98,8 @@ const toRecord = (r: Row): FileRecord => ({
   themes: typeof r.themes === "string" ? JSON.parse(r.themes) : (r.themes ?? []),
   uploadedBy: r.uploaded_by,
   uploadedByName: r.uploaded_by_name,
+  favorite: r.favorite,
+  thumbUrl: r.has_thumb ? thumbPath(r.id) : null,
   createdAt: new Date(r.created_at).toISOString(),
 });
 
@@ -104,15 +112,17 @@ export type KindCounts = { all: number; document: number; audio: number; image: 
 // Lit des fichiers avec leur dossier, leur catégorie, leur événement et leurs thèmes.
 // `id` : un seul fichier ; sinon la liste filtrée et triée, par pages (avec `withCounts` : le nombre de fichiers de chaque type).
 // Un dossier choisi comprend aussi ses sous-dossiers ; "root" désigne les fichiers sans dossier.
-async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?: number; filters?: FileFilters; sort?: FileSort; withCounts?: boolean }): Promise<{ files: FileRecord[]; total: number; counts?: KindCounts }> {
+async function selectFiles(sql: SQL, opts: { id?: string; userId?: string; limit: number; offset?: number; filters?: FileFilters; sort?: FileSort; withCounts?: boolean }): Promise<{ files: FileRecord[]; total: number; counts?: KindCounts }> {
   const f = opts.filters ?? {};
   const id = opts.id ?? null;
+  const userId = opts.userId ?? null;
   const q = f.q?.trim() || null;
   const scope = f.folder === undefined ? "all" : f.folder === "root" ? "root" : "folder";
   const folderId = scope === "folder" ? (f.folder as string) : null;
   const common = sql`
     f.deleted_at is null
       and (${id}::uuid is null or f.id = ${id}::uuid)
+      and (${f.favorite ? true : false}::boolean = false or exists (select 1 from favorites fv where fv.file_id = f.id and fv.user_id = ${userId}::uuid))
       and (${f.categoryId ?? null}::uuid is null or f.category_id = ${f.categoryId ?? null}::uuid)
       and (${f.eventId ?? null}::uuid is null or f.event_id = ${f.eventId ?? null}::uuid)
       and (${f.themeId ?? null}::uuid is null or exists (select 1 from file_themes ft where ft.file_id = f.id and ft.theme_id = ${f.themeId ?? null}::uuid))
@@ -131,6 +141,7 @@ async function selectFiles(sql: SQL, opts: { id?: string; limit: number; offset?
                       where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))`;
   const rows = await sql`
     select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at, f.uploaded_by, (select u.name from users u where u.id = f.uploaded_by) as uploaded_by_name,
+           exists (select 1 from favorites fv where fv.file_id = f.id and fv.user_id = ${userId}::uuid) as favorite, (f.thumb_key is not null) as has_thumb,
            f.folder_id, fo.name as folder_name,
            f.category_id, c.name as category_name, c.color as category_color,
            f.event_id, e.name as event_name, e.event_date::text as event_date,
@@ -187,8 +198,8 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return hasher.digest("hex");
 }
 
-export async function createFile(input: { file: File; title: string; description: string | null; meta: FileMetadata; userId: string; maxBytes: number }): Promise<FileRecord> {
-  const { file, title, description, meta, userId, maxBytes } = input;
+export async function createFile(input: { file: File; thumbnail?: File | null; title: string; description: string | null; meta: FileMetadata; userId: string; maxBytes: number }): Promise<FileRecord> {
+  const { file, thumbnail, title, description, meta, userId, maxBytes } = input;
   if (file.size === 0) throw new FileError(400, "Le fichier est vide.");
   if (file.size > maxBytes) throw new FileError(413, `Le fichier dépasse la taille maximale (${Math.round(maxBytes / 1024 / 1024)} Mo).`);
 
@@ -221,7 +232,11 @@ export async function createFile(input: { file: File; title: string; description
       }
       return fileId;
     });
-    return (await selectFiles(sql, { id, limit: 1 })).files[0];
+    // La miniature est un plus : si elle est refusée ou si son enregistrement échoue, le fichier est quand même ajouté.
+    if (thumbnail && (detected.kind === "image" || detected.mime === "application/pdf")) {
+      await saveThumbnailBytes(id, new Uint8Array(await thumbnail.arrayBuffer())).catch(() => {});
+    }
+    return (await selectFiles(sql, { id, userId, limit: 1 })).files[0];
   } catch (err) {
     // La base a refusé : on retire le fichier du stockage pour ne pas laisser d'orphelin.
     await storage.delete(key).catch(() => {});
@@ -229,15 +244,25 @@ export async function createFile(input: { file: File; title: string; description
   }
 }
 
-export async function listFiles(opts: { limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
+export async function listFiles(opts: { userId: string; limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
   const r = await selectFiles(getDb(), { ...opts, withCounts: true });
   return { files: r.files, total: r.total, counts: r.counts as KindCounts };
 }
 
 // Un seul fichier (hors corbeille), ou undefined.
-export async function getFile(id: string): Promise<FileRecord | undefined> {
+export async function getFile(id: string, userId?: string): Promise<FileRecord | undefined> {
   if (!UUID.test(id)) return undefined;
-  return (await selectFiles(getDb(), { id, limit: 1 })).files[0];
+  return (await selectFiles(getDb(), { id, userId, limit: 1 })).files[0];
+}
+
+// Ajoute (ou retire) un fichier des favoris de la personne. Chacun a ses propres favoris. Renvoie false si le fichier n'existe pas (ou est à la corbeille).
+export async function setFavorite(fileId: string, userId: string, on: boolean): Promise<boolean> {
+  if (!UUID.test(fileId)) return false;
+  const sql = getDb();
+  if ((await sql`select 1 from files where id = ${fileId}::uuid and deleted_at is null`).length === 0) return false;
+  if (on) await sql`insert into favorites (user_id, file_id) values (${userId}::uuid, ${fileId}::uuid) on conflict do nothing`;
+  else await sql`delete from favorites where user_id = ${userId}::uuid and file_id = ${fileId}::uuid`;
+  return true;
 }
 
 const URL_LIFETIME_SECONDS = 300;
@@ -259,13 +284,13 @@ export async function createFileUrl(id: string, download: boolean, userId: strin
 
 // Le contenu d'un fichier affichable (PDF, image, audio), relayé par l'API pour que la visionneuse PDF du site puisse le lire sans réglage CORS du stockage.
 // Chaque lecture compte comme une consultation.
-export async function readFileContent(id: string, userId: string): Promise<{ stream: ReadableStream<Uint8Array>; mimeType: string; sizeBytes: number; originalName: string }> {
+export async function readFileContent(id: string, userId: string, log = true): Promise<{ stream: ReadableStream<Uint8Array>; mimeType: string; sizeBytes: number; originalName: string }> {
   if (!UUID.test(id)) throw new FileError(404, "Fichier introuvable.");
   const sql = getDb();
   const rows = await sql`select storage_key, original_name, mime_type, size_bytes from files where id = ${id}::uuid and deleted_at is null limit 1`;
   if (rows.length === 0) throw new FileError(404, "Fichier introuvable.");
   const r = rows[0] as { storage_key: string; original_name: string; mime_type: string; size_bytes: string | number };
   if (!isViewableInBrowser(r.mime_type)) throw new FileError(400, "Ce type de fichier ne s'affiche pas dans le navigateur : télécharge-le.");
-  await sql`insert into activity_log (user_id, action, file_id, detail) values (${userId}::uuid, 'open', ${id}::uuid, null)`.catch((err: unknown) => console.error("journal :", err));
+  if (log) await sql`insert into activity_log (user_id, action, file_id, detail) values (${userId}::uuid, 'open', ${id}::uuid, null)`.catch((err: unknown) => console.error("journal :", err));
   return { stream: getStorage().file(r.storage_key).stream(), mimeType: r.mime_type, sizeBytes: Number(r.size_bytes), originalName: r.original_name };
 }

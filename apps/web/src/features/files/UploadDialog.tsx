@@ -9,6 +9,7 @@ import { TextField } from "../../core/ui/TextField";
 import { CategoryPicker, EventPicker, formatDate, ThemePicker, type CatalogEvent, type Theme } from "../catalog";
 import { FolderPicker } from "../folders";
 import { ACCEPTED_EXTENSIONS, DOCUMENT_EXTENSIONS, filePagePath, MAX_UPLOAD_MB, uploadFile } from "./filesApi";
+import { guessMime, makeThumbnail } from "./thumbnail";
 import { formatSize, titleFromFileName, toUiKind, type ApiFileKind, type FileRecord } from "./types";
 
 type Phase = "idle" | "uploading" | "done";
@@ -109,7 +110,8 @@ export function UploadDialog({ open, onClose, defaultFolderId, onUploaded }: { o
     setPhase("uploading");
     setProgress(0);
     try {
-      const { file: created } = await uploadFile(file, { title, description, folderId, categoryId, themeIds: themes.map((t) => t.id), eventId: event?.id ?? null, docDate }, setProgress);
+      const thumbnail = await makeThumbnail(file, guessMime(file)); // PDF et photos : petite image pour la grille (sinon null)
+      const { file: created } = await uploadFile(file, { title, description, folderId, categoryId, themeIds: themes.map((t) => t.id), eventId: event?.id ?? null, docDate }, setProgress, thumbnail);
       setResult(created);
       setPhase("done");
       onUploaded();
