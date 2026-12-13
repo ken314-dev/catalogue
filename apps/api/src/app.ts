@@ -6,6 +6,7 @@ import { catalogRoutes } from "./modules/catalog";
 import { filesRoutes, thumbRoutes, trashRoutes } from "./modules/files";
 import { foldersRoutes } from "./modules/folders";
 import { healthRoutes } from "./modules/health";
+import { publicShareRoutes, sharesRoutes } from "./modules/shares";
 
 // Assemblage des modules : une ligne `app.route` par module.
 export const app = new Hono();
@@ -19,3 +20,5 @@ app.route("/files", filesRoutes);
 app.route("/folders", foldersRoutes);
 app.route("/trash", trashRoutes);
 app.route("/thumbs", thumbRoutes);
+app.route("/shares", sharesRoutes);
+app.route("/share", publicShareRoutes);
