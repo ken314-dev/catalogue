@@ -27,6 +27,9 @@ function Skeleton({ className }: { className: string }) {
 }
 
 // Page d'accueil : assemble les blocs du tableau de bord avec les vraies données du catalogue.
+// Colonne de l'accueil (ordinateur) : défile seule, sous les trois cartes du haut qui restent en place.
+const COLUMN = "flex min-h-0 min-w-0 flex-col overflow-y-auto -mx-2 px-2 pb-2 [scrollbar-width:thin] [&>*]:shrink-0";
+
 export function HomePage() {
   const version = useFilesVersion();
   const [stats, setStats] = useState<HomeStats | null>(null);
@@ -51,7 +54,7 @@ export function HomePage() {
   }, [version, attempt]);
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-5">
+    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:gap-5">
       {error && (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-5" role="alert">
           <p className="text-sm text-bad">{error}</p>
@@ -73,8 +76,8 @@ export function HomePage() {
         </div>
       )}
 
-      <div className="hidden flex-col gap-5 lg:flex">
-        <div className="grid grid-cols-3 gap-5">
+      <div className="hidden flex-col gap-5 lg:flex lg:min-h-0 lg:flex-1">
+        <div className="grid shrink-0 grid-cols-3 gap-5">
           {stats
             ? KINDS.map(({ api, ui }) => {
                 const k = stats.kinds[api];
@@ -82,12 +85,12 @@ export function HomePage() {
               })
             : KINDS.map(({ ui }) => <Skeleton key={ui} className="h-36" />)}
         </div>
-        <div className="flex flex-wrap items-start gap-5">
-          <div className="flex min-w-0 flex-[3_1_480px] flex-col gap-5">
+        <div className="flex min-h-0 flex-1 flex-wrap items-start gap-5 lg:flex-nowrap lg:items-stretch">
+          <div className={`${COLUMN} flex-[3_1_480px] flex-col gap-5`}>
             {stats ? <ConsultationsChart stats={stats} /> : <Skeleton className="h-80" />}
             {stats ? <EventsList events={stats.events} /> : <Skeleton className="h-40" />}
           </div>
-          <div className="min-w-0 flex-[2_1_320px]">{stats ? <RecentFiles files={recent} /> : <Skeleton className="h-96" />}</div>
+          <div className={`${COLUMN} flex-[2_1_320px]`}>{stats ? <RecentFiles files={recent} /> : <Skeleton className="h-96" />}</div>
         </div>
       </div>
     </div>

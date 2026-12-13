@@ -6,7 +6,8 @@ import { getFileUrl } from "../files";
 export type PhotoNeighbours = { index: number; total: number; onPrev: (() => void) | null; onNext: (() => void) | null };
 
 // Visionneuse de photo : précédente / suivante parmi les photos du même dossier, double clic pour zoomer, balayage tactile, plein écran.
-export function PhotoViewer({ fileId, title, nav }: { fileId: string; title: string; nav: PhotoNeighbours }) {
+// `source` : adresse directe de l'image (page de partage publique) ; par défaut, un lien signé demandé à l'API.
+export function PhotoViewer({ fileId, title, nav, source }: { fileId: string; title: string; nav: PhotoNeighbours; source?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -21,6 +22,10 @@ export function PhotoViewer({ fileId, title, nav }: { fileId: string; title: str
     setError(null);
     setLoaded(false);
     setZoom(null);
+    if (source) {
+      setSrc(source);
+      return;
+    }
     getFileUrl(fileId).then(
       (r) => !cancelled && setSrc(r.url),
       (err) => !cancelled && setError(err instanceof ApiError ? err.message : "Impossible de charger la photo."),
@@ -28,7 +33,7 @@ export function PhotoViewer({ fileId, title, nav }: { fileId: string; title: str
     return () => {
       cancelled = true;
     };
-  }, [fileId]);
+  }, [fileId, source]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === box.current);

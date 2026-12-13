@@ -33,18 +33,18 @@ export async function readToken(token: string): Promise<string | null> {
   }
 }
 
-type UserRow = { id: string; email: string; name: string; role: Role; password_hash: string };
+type UserRow = { id: string; email: string; name: string; role: Role; password_hash: string; disabled_at: Date | string | null };
 
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const sql = getDb();
-  const rows = await sql`select id, email, name, role, password_hash from users where lower(email) = lower(${email}) limit 1`;
+  const rows = await sql`select id, email, name, role, password_hash, disabled_at from users where lower(email) = lower(${email}) limit 1`;
   return (rows[0] as UserRow | undefined) ?? null;
 }
 
-// L'utilisateur est relu en base à chaque requête : un changement de rôle ou une suppression prend effet tout de suite.
+// L'utilisateur est relu en base à chaque requête : un changement de rôle, une désactivation ou une suppression prend effet tout de suite.
 export async function findUserById(id: string): Promise<AuthUser | null> {
   const sql = getDb();
-  const rows = await sql`select id, email, name, role from users where id::text = ${id} limit 1`;
+  const rows = await sql`select id, email, name, role from users where id::text = ${id} and disabled_at is null limit 1`;
   return (rows[0] as AuthUser | undefined) ?? null;
 }
 
@@ -55,6 +55,6 @@ const dummyHash = await Bun.password.hash("mot-de-passe-factice");
 export async function checkCredentials(email: string, password: string): Promise<AuthUser | null> {
   const user = await findUserByEmail(email);
   const ok = await Bun.password.verify(password, user?.password_hash ?? dummyHash);
-  if (!user || !ok) return null;
+  if (!user || !ok || user.disabled_at) return null; // un compte désactivé reçoit le même refus qu'un mauvais mot de passe
   return { id: user.id, email: user.email, name: user.name, role: user.role };
 }

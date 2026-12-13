@@ -83,7 +83,7 @@ export function FolderPanel({
   });
 
   return (
-    <nav aria-label="Dossiers" className="w-full shrink-0 rounded-[22px] border border-border bg-surface px-3.5 py-[18px] shadow-card lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100dvh-9rem)] lg:w-[280px] lg:flex-col">
+    <nav aria-label="Dossiers" className="w-full shrink-0 rounded-[22px] border border-border bg-surface px-3.5 py-[18px] shadow-card lg:flex lg:max-h-full lg:w-[280px] lg:flex-col">
       <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
         <button type="button" onClick={() => setMobileOpen((o) => !o)} aria-expanded={mobileOpen} className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-muted lg:hidden">
           <span className="shrink-0">Dossier :</span>

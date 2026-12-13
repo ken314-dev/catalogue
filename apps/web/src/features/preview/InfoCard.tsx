@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Info } from "lucide-react";
+import { Collapsible } from "../../core/ui/Collapsible";
 import { formatDate } from "../catalog";
 import { fileTypeLabel, formatSize, type FileRecord } from "../files";
 
@@ -13,22 +15,19 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const none = <span className="font-normal text-faint">Non renseigné</span>;
 
-// La fiche du fichier : tout ce qui sert à le classer, plus sa taille, son format et qui l'a ajouté.
+// La fiche du fichier (carte rétractable, repliée au départ) : tout ce qui sert à le classer, plus sa taille, son format et qui l'a ajouté.
 // « Date du document » est la date du contenu (la réunion, le rapport) ; « Importé le » est le jour où le fichier a été ajouté.
 export function InfoCard({ file, folderPath, pages, canEdit, onEdit }: { file: FileRecord; folderPath: string; pages: number | null; canEdit: boolean; onEdit: () => void }) {
   const type = pages ? `${fileTypeLabel(file)}, ${pages} page${pages > 1 ? "s" : ""}` : fileTypeLabel(file);
   return (
-    <section aria-labelledby="info-title" className="overflow-hidden rounded-[22px] border border-border bg-surface shadow-card">
-      <div className="flex items-center justify-between border-b border-border bg-surface2 px-5 py-[18px]">
-        <h2 id="info-title" className="text-[17px] font-bold tracking-tight">
-          Informations
-        </h2>
-        {canEdit && (
-          <button type="button" onClick={onEdit} className="rounded-[10px] border border-border px-3 py-1.5 text-[13px] font-semibold text-text transition-colors hover:bg-surface">
+    <Collapsible title="Informations" icon={Info}>
+      {canEdit && (
+        <div className="flex justify-end px-5 pt-3.5">
+          <button type="button" onClick={onEdit} className="rounded-[10px] border border-border px-3 py-1.5 text-[13px] font-semibold text-text transition-colors hover:bg-surface2">
             Modifier
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <dl className="px-5 pb-3.5 pt-1.5">
         <Field label="Catégorie">
           {file.category ? (
@@ -50,6 +49,6 @@ export function InfoCard({ file, folderPath, pages, canEdit, onEdit }: { file: F
         <Field label="Ajouté par">{file.uploadedByName ?? none}</Field>
         {file.description && <Field label="Description">{<span className="whitespace-pre-line font-normal leading-relaxed">{file.description}</span>}</Field>}
       </dl>
-    </section>
+    </Collapsible>
   );
 }

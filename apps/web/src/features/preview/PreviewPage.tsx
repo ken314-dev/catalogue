@@ -9,6 +9,7 @@ import { usePageTitle } from "../../layout/pageHeader";
 import { useUser } from "../auth";
 import { fileIcon, fileTypeLabel, filePagePath, formatSize, getFile, getFileBytes, listFiles, makeThumbnail, openFile, thumbnailFromSource, toUiKind, trashFile, uploadThumbnail, useFavorite, useFilesVersion, useNotifyFilesChanged, type FileRecord } from "../files";
 import { pathLabel, useFolders } from "../folders";
+import { ShareCard } from "../share";
 import { AudioPlayer } from "./AudioPlayer";
 import { EditFileDialog } from "./EditFileDialog";
 import { InfoCard } from "./InfoCard";
@@ -131,13 +132,13 @@ export function PreviewPage() {
   }
 
   return (
-    <div className="flex flex-wrap items-start gap-5">
+    <div className="flex flex-wrap items-start gap-5 lg:min-h-0 lg:flex-1 lg:flex-nowrap lg:items-stretch">
       <Link to={back.to} className="inline-flex max-w-full items-center gap-1.5 text-[13px] text-muted hover:text-text lg:hidden">
         <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
         <span className="truncate">{back.label}</span>
       </Link>
 
-      <section aria-label="Aperçu" className="flex min-w-0 flex-[3_1_520px] flex-col gap-3.5">
+      <section aria-label="Aperçu" className="flex min-w-0 flex-[3_1_520px] flex-col gap-3.5 lg:-mx-2 lg:min-h-0 lg:overflow-y-auto lg:px-2 lg:pb-2 lg:[scrollbar-width:thin] lg:[&>*]:shrink-0">
         {file.kind === "audio" ? (
           <AudioPlayer key={file.id} fileId={file.id} title={file.title} subtitle={file.event?.name ?? file.title} />
         ) : file.kind === "image" ? (
@@ -173,9 +174,7 @@ export function PreviewPage() {
         )}
       </section>
 
-      <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        <InfoCard file={file} folderPath={path} pages={isPdf ? pages : null} canEdit={canManage} onEdit={() => setEditing(true)} />
-
+      <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 lg:-mx-2 lg:min-h-0 lg:overflow-y-auto lg:px-2 lg:pb-2 lg:[scrollbar-width:thin] lg:[&>*]:shrink-0">
         <section aria-labelledby="actions-title" className="flex flex-col gap-3 rounded-[22px] border border-border bg-surface p-5 shadow-card">
           <h2 id="actions-title" className="text-[17px] font-bold tracking-tight">
             Actions
@@ -202,6 +201,10 @@ export function PreviewPage() {
             </p>
           )}
         </section>
+
+        <InfoCard file={file} folderPath={path} pages={isPdf ? pages : null} canEdit={canManage} onEdit={() => setEditing(true)} />
+
+        {canManage && <ShareCard key={file.id} fileId={file.id} />}
       </aside>
 
       <EditFileDialog

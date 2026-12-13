@@ -230,14 +230,14 @@ export function LibraryPage() {
   const addFolderId = state.folder && state.folder !== "root" ? state.folder : null;
 
   return (
-    <div className="flex flex-wrap items-start gap-5">
+    <div className="flex flex-wrap items-start gap-5 lg:min-h-0 lg:flex-1 lg:flex-nowrap">
       <FolderPanel folders={folders} unfiled={unfiled} selected={state.folder} canEdit={canEdit} onSelect={(id) => update({ folder: id })}
         onReload={reloadFolders}
         deepCount={(id) => deepFileCount(folders, id)}
         actions={{ onRename: (folder) => setDialog({ kind: "renameFolder", folder }), onMove: (folder) => setDialog({ kind: "moveFolder", folder }), onDelete: user.role === "admin" ? (folder) => setDialog({ kind: "deleteFolder", folder }) : undefined, onDrop: dropOn }}
       />
 
-      <section className="flex min-w-0 flex-[1_1_480px] flex-col gap-4">
+      <section className="flex min-w-0 flex-[1_1_480px] flex-col gap-4 lg:h-full lg:min-h-0">
         {foldersFailed && (
           <p role="alert" className="text-sm text-bad">
             Les dossiers n'ont pas pu être chargés.{" "}
@@ -321,7 +321,7 @@ export function LibraryPage() {
           </div>
         )}
 
-        <div aria-busy={loading}>
+        <div aria-busy={loading} className="lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pb-2 lg:pt-1 lg:[scrollbar-width:thin]">
           {error ? (
             <div role="alert" className="flex flex-col items-start gap-3 rounded-[22px] border border-border bg-surface p-5 shadow-card">
               <p className="text-sm text-bad">{error}</p>

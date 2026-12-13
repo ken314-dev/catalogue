@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { env } from "./core/env";
+import { adminRoutes } from "./modules/admin";
 import { authRoutes } from "./modules/auth";
 import { catalogRoutes } from "./modules/catalog";
 import { filesRoutes, thumbRoutes, trashRoutes } from "./modules/files";
@@ -22,3 +23,4 @@ app.route("/trash", trashRoutes);
 app.route("/thumbs", thumbRoutes);
 app.route("/shares", sharesRoutes);
 app.route("/share", publicShareRoutes);
+app.route("/admin", adminRoutes);

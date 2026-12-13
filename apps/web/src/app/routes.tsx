@@ -6,6 +6,7 @@ import { LibraryPage } from "../features/library";
 import { SearchPage } from "../features/search";
 import { FavoritesPage } from "../features/favorites";
 import { PreviewPage } from "../features/preview";
+import { SharePage } from "../features/share";
 import { TrashPage } from "../features/trash";
 import { AdminPage } from "../features/admin";
 
@@ -14,6 +15,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="connexion" element={<LoginPage />} />
+      {/* Lien de partage : ouvert sans compte */}
+      <Route path="partage/:token" element={<SharePage />} />
 
       {/* Tout ce qui est ci-dessous demande d'être connecté */}
       <Route element={<RequireAuth />}>

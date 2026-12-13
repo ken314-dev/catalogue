@@ -9,7 +9,8 @@ const MAX_PAGE_WIDTH = 900;
 
 // Lecteur PDF : pdf.js dessine une page à la fois dans un canvas. Les octets viennent de l'API (route authentifiée),
 // donc rien à configurer côté stockage. Barre du haut : page précédente / suivante et plein écran (flèches du clavier aussi).
-export function PdfViewer({ fileId, title, onPages, onFirstPage }: { fileId: string; title: string; onPages: (count: number) => void; onFirstPage?: (canvas: HTMLCanvasElement) => void }) {
+// `loadBytes` : autre façon de récupérer le fichier (page de partage publique, sans compte) ; par défaut, la route authentifiée.
+export function PdfViewer({ fileId, title, onPages, onFirstPage, loadBytes }: { fileId: string; title: string; onPages: (count: number) => void; onFirstPage?: (canvas: HTMLCanvasElement) => void; loadBytes?: () => Promise<ArrayBuffer> }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -23,6 +24,8 @@ export function PdfViewer({ fileId, title, onPages, onFirstPage }: { fileId: str
   onPagesRef.current = onPages;
   const onFirstPageRef = useRef(onFirstPage);
   onFirstPageRef.current = onFirstPage;
+  const loadBytesRef = useRef(loadBytes);
+  loadBytesRef.current = loadBytes;
   const pages = doc?.numPages ?? 0;
 
   // Chargement du document.
@@ -34,7 +37,7 @@ export function PdfViewer({ fileId, title, onPages, onFirstPage }: { fileId: str
     setPage(1);
     (async () => {
       try {
-        const [pdfjs, bytes] = await Promise.all([loadPdfjs(), getFileBytes(fileId)]);
+        const [pdfjs, bytes] = await Promise.all([loadPdfjs(), (loadBytesRef.current ? loadBytesRef.current() : getFileBytes(fileId))]);
         task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
         const loaded = await task.promise;
         if (cancelled) return void task.destroy();

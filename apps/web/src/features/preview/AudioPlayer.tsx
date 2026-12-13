@@ -20,7 +20,8 @@ function clock(s: number): string {
 }
 
 // Lecteur audio : lecture / pause, ±10 secondes, vitesse, et clic sur l'onde pour se placer dans l'enregistrement.
-export function AudioPlayer({ fileId, title, subtitle }: { fileId: string; title: string; subtitle: string }) {
+// `source` : adresse directe du son (page de partage publique) ; par défaut, un lien signé demandé à l'API.
+export function AudioPlayer({ fileId, title, subtitle, source }: { fileId: string; title: string; subtitle: string; source?: string }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export function AudioPlayer({ fileId, title, subtitle }: { fileId: string; title
   const heights = useMemo(() => wave(fileId), [fileId]);
 
   useEffect(() => {
+    if (source) return setSrc(source);
     let cancelled = false;
     getFileUrl(fileId).then(
       (r) => !cancelled && setSrc(r.url),
@@ -39,7 +41,7 @@ export function AudioPlayer({ fileId, title, subtitle }: { fileId: string; title
     return () => {
       cancelled = true;
     };
-  }, [fileId]);
+  }, [fileId, source]);
 
   const seek = (t: number) => {
     const el = audio.current;
