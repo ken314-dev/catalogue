@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Download, FileQuestion, Loader2, Star, Trash2 } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { Button } from "../../core/ui/Button";
@@ -20,6 +20,9 @@ import { PhotoViewer } from "./PhotoViewer";
 // Les autres formats (Word, Excel...) ne s'affichent pas dans le navigateur : la page propose de les télécharger.
 export function PreviewPage() {
   const { id = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const cameFrom = (location.state as { back?: { to?: string; label?: string } } | null)?.back;
   const navigate = useNavigate();
   const user = useUser();
   const notify = useNotifyFilesChanged();
@@ -87,7 +90,12 @@ export function PreviewPage() {
   }, [file?.id, file?.kind, needsThumb]);
 
   const path = pathLabel(folders, file?.folder?.id ?? null);
-  const back = useMemo(() => ({ to: file?.folder ? `/bibliotheque?dossier=${file.folder.id}` : "/bibliotheque", label: ["Bibliothèque", path || file?.folder?.name].filter(Boolean).join(" / ") }), [file?.folder, path]);
+  // Arrivé depuis la page Recherche : le lien de retour y ramène, avec la même recherche.
+  const fromSearch = cameFrom?.to?.startsWith("/recherche") ? cameFrom.to : null;
+  const back = useMemo(
+    () => (fromSearch ? { to: fromSearch, label: "Recherche" } : { to: file?.folder ? `/bibliotheque?dossier=${file.folder.id}` : "/bibliotheque", label: ["Bibliothèque", path || file?.folder?.name].filter(Boolean).join(" / ") }),
+    [file?.folder, path, fromSearch],
+  );
   usePageTitle(file?.title ?? (error ? "Fichier introuvable" : "Fichier"), back);
 
   if (error) {
@@ -149,6 +157,7 @@ export function PreviewPage() {
             fileId={file.id}
             title={file.title}
             onPages={setPages}
+            initialPage={Number(searchParams.get("page")) || undefined}
             onFirstPage={(canvas) => {
               if (!needsThumb) return;
               triedThumb.current = file.id;

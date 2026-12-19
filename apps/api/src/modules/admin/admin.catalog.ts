@@ -5,12 +5,12 @@ import { AdminError, body, clean, logAdmin, requireUuid, type Actor } from "./ad
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 // ---------- Catégories ----------
-export type AdminCategory = { id: string; name: string; color: string; filesCount: number };
-type CatRow = { id: string; name: string; color: string; files_count: number };
-const toCat = (r: CatRow): AdminCategory => ({ id: r.id, name: r.name, color: r.color, filesCount: r.files_count });
+export type AdminCategory = { id: string; name: string; color: string; confidential: boolean; filesCount: number };
+type CatRow = { id: string; name: string; color: string; confidential: boolean; files_count: number };
+const toCat = (r: CatRow): AdminCategory => ({ id: r.id, name: r.name, color: r.color, confidential: r.confidential, filesCount: r.files_count });
 
 export async function listCategories(): Promise<AdminCategory[]> {
-  const rows = (await getDb()`select c.id, c.name, c.color, (select count(*) from files f where f.category_id = c.id)::int as files_count from categories c order by (lower(c.name) = 'autre'), c.name`) as CatRow[];
+  const rows = (await getDb()`select c.id, c.name, c.color, c.confidential, (select count(*) from files f where f.category_id = c.id)::int as files_count from categories c order by (lower(c.name) = 'autre'), c.name`) as CatRow[];
   return rows.map(toCat);
 }
 
@@ -25,7 +25,7 @@ function categoryColor(value: unknown): string {
 }
 async function oneCategory(id: string): Promise<AdminCategory> {
   requireUuid(id, "Catégorie");
-  const rows = (await getDb()`select c.id, c.name, c.color, (select count(*) from files f where f.category_id = c.id)::int as files_count from categories c where c.id = ${id}::uuid`) as CatRow[];
+  const rows = (await getDb()`select c.id, c.name, c.color, c.confidential, (select count(*) from files f where f.category_id = c.id)::int as files_count from categories c where c.id = ${id}::uuid`) as CatRow[];
   if (rows.length === 0) throw new AdminError(404, "Cette catégorie n'existe pas.");
   return toCat(rows[0]);
 }
@@ -50,9 +50,15 @@ export async function updateCategory(id: string, raw: unknown, actor: Actor): Pr
   const name = b.name === undefined ? current.name : categoryName(b.name);
   const color = b.color === undefined ? current.color : categoryColor(b.color);
   if (name !== current.name) await ensureCategoryNameFree(name, id);
+  if (b.confidential !== undefined && typeof b.confidential !== "boolean") throw new AdminError(400, "Le réglage « confidentiel » n'est pas valide.");
+  const confidential = b.confidential === undefined ? current.confidential : b.confidential;
   if (name !== current.name || color !== current.color) {
     await getDb()`update categories set name = ${name}, color = ${color} where id = ${id}::uuid`;
     await logAdmin(actor, "category_update", { categoryId: id, from: current.name, to: name });
+  }
+  if (confidential !== current.confidential) {
+    await getDb()`update categories set confidential = ${confidential} where id = ${id}::uuid`;
+    await logAdmin(actor, "category_confidential", { categoryId: id, name, confidential });
   }
   return oneCategory(id);
 }

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
-import { AlertCircle, Check, ChevronDown, FileSearch, Loader2, X } from "lucide-react";
+import { AlertCircle, ArrowDownUp, Check, ChevronDown, FileSearch, ListFilter, Loader2, X } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { Button } from "../../core/ui/Button";
 import { Dropdown } from "../../core/ui/Dropdown";
-import { usePageSubtitle } from "../../layout/pageHeader";
+import { usePageSubtitle, useHeaderSlot } from "../../layout/pageHeader";
 import { getEvent, getTheme, listCategories, type CatalogEvent, type Category, type Theme } from "../catalog";
 import { AddFileButton, bulkFiles, FileCard, FileRow, listFiles, updateFile, useFilesVersion, useNotifyFilesChanged, type FileExplorer, type FileRecord, type FileSort, type KindCounts } from "../files";
 import { deepFileCount, deleteFolder, pathLabel, updateFolder, useFolders, type Folder } from "../folders";
@@ -16,7 +17,8 @@ import { FolderPanel } from "./FolderPanel";
 import { KindTabs } from "./KindTabs";
 import { SelectionBar } from "./SelectionBar";
 import { LibraryFilters } from "./LibraryFilters";
-import { useViewMode } from "./useViewMode";
+import { ColumnsPicker } from "./ColumnsPicker";
+import { useColumns, useViewMode } from "./useViewMode";
 import { ViewToggle } from "./ViewToggle";
 import { emptyState, hasCriteria, readState, toApiFilters, toSearchParams, type LibraryState } from "./libraryParams";
 
@@ -26,6 +28,19 @@ const SORT_LABELS: Record<FileSort, { short: string; long: string }> = {
   title: { short: "Titre", long: "Titre, de A à Z" },
   date: { short: "Date", long: "Date du document" },
 };
+
+// Vrai à partir de la largeur « ordinateur » (celle où le menu latéral apparaît).
+function useDesktop() {
+  const query = "(min-width: 1024px)";
+  const [on, setOn] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const h = () => setOn(m.matches);
+    m.addEventListener("change", h);
+    return () => m.removeEventListener("change", h);
+  }, []);
+  return on;
+}
 
 // Bibliothèque : le volet des dossiers à gauche ; à droite, onglets par type, filtres, tri, et les fichiers en grille ou en liste.
 // La recherche (champ de l'en-tête), le dossier choisi et les filtres se combinent : tout vit dans l'adresse de la page.
@@ -42,6 +57,7 @@ export function LibraryPage() {
   const remember = useCallback((id: string, name: string) => setNames((m) => (m[id] === name ? m : { ...m, [id]: name })), []);
 
   const [view, setView] = useViewMode();
+  const [columns, setColumns] = useColumns();
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<KindCounts | null>(null);
@@ -49,6 +65,13 @@ export function LibraryPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Sur ordinateur, la barre d'outils (onglets, tri, affichage, Ajouter, bouton Filtres) est logée dans l'en-tête : les fichiers commencent
+  // ainsi à la même hauteur que le volet des dossiers. La rangée des filtres se déplie sous la barre, à la demande.
+  const desktop = useDesktop();
+  const slot = useHeaderSlot(desktop);
+  const inHeader = desktop && !!slot;
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const apiFilters = useMemo(() => toApiFilters(state), [state]);
   const requestKey = JSON.stringify([apiFilters, state.sort, version]);
@@ -225,9 +248,52 @@ export function LibraryPage() {
   usePageSubtitle(folderLabel);
 
   const criteria = hasCriteria(state);
+  const filterCount = [state.categoryId, state.themeId, state.eventId, state.from || state.to].filter(Boolean).length;
   const clearFilters = () => update({ ...emptyState, folder: state.folder, sort: state.sort });
   const libraryEmpty = !criteria && !state.folder && !loading && total === 0 && foldersLoaded;
   const addFolderId = state.folder && state.folder !== "root" ? state.folder : null;
+
+  const toolbar = (
+        <div className={inHeader ? "flex min-w-0 flex-wrap items-center justify-end gap-x-2.5 gap-y-2" : "flex flex-wrap items-center justify-between gap-3"}>
+          <KindTabs value={state.kind} counts={counts} onChange={(kind) => update({ kind })} compact={inHeader} />
+          <div className="flex items-center gap-3">
+            <Dropdown
+              align="right"
+              panelClassName="w-56"
+              button={({ open, toggle, panelId }) => (
+                <button type="button" onClick={toggle} aria-expanded={open} aria-controls={panelId} className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-text">
+                  {inHeader ? <ArrowDownUp size={14} strokeWidth={2} aria-hidden="true" /> : "Trier : "}
+                  <span className={inHeader ? "sr-only 2xl:not-sr-only" : ""}>{SORT_LABELS[state.sort].short}</span>
+                  <ChevronDown size={14} strokeWidth={2} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+              )}
+            >
+              {(close) => (
+                <ul className="flex flex-col gap-0.5">
+                  {(Object.keys(SORT_LABELS) as FileSort[]).map((s) => (
+                    <li key={s}>
+                      <button type="button" onClick={() => { update({ sort: s }); close(); }} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-surface2">
+                        {SORT_LABELS[s].long}
+                        {state.sort === s && <Check size={16} strokeWidth={2} aria-hidden="true" />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Dropdown>
+            <ViewToggle value={view} onChange={setView} />
+            {view === "grid" && desktop && <ColumnsPicker value={columns} onChange={setColumns} />}
+            {inHeader && (
+              <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-label="Filtres" title="Filtres" className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2.5 2xl:px-3.5 text-sm font-medium transition-colors hover:bg-surface2 ${filtersOpen || filterCount > 0 ? "border-text text-text" : "border-border text-muted hover:text-text"}`}>
+                <ListFilter size={16} strokeWidth={2} aria-hidden="true" />
+                <span className="hidden 2xl:inline">Filtres</span>
+                {filterCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-text px-1 text-[11px] font-bold text-bg">{filterCount}</span>}
+              </button>
+            )}
+            <AddFileButton folderId={addFolderId} label="Ajouter" />
+          </div>
+        </div>
+  );
 
   return (
     <div className="flex flex-wrap items-start gap-5 lg:min-h-0 lg:flex-1 lg:flex-nowrap">
@@ -247,37 +313,9 @@ export function LibraryPage() {
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <KindTabs value={state.kind} counts={counts} onChange={(kind) => update({ kind })} />
-          <div className="flex items-center gap-3">
-            <Dropdown
-              align="right"
-              panelClassName="w-56"
-              button={({ open, toggle, panelId }) => (
-                <button type="button" onClick={toggle} aria-expanded={open} aria-controls={panelId} className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-text">
-                  Trier : {SORT_LABELS[state.sort].short}
-                  <ChevronDown size={14} strokeWidth={2} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-                </button>
-              )}
-            >
-              {(close) => (
-                <ul className="flex flex-col gap-0.5">
-                  {(Object.keys(SORT_LABELS) as FileSort[]).map((s) => (
-                    <li key={s}>
-                      <button type="button" onClick={() => { update({ sort: s }); close(); }} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-surface2">
-                        {SORT_LABELS[s].long}
-                        {state.sort === s && <Check size={16} strokeWidth={2} aria-hidden="true" />}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Dropdown>
-            <ViewToggle value={view} onChange={setView} />
-            <AddFileButton folderId={addFolderId} label="Ajouter" />
-          </div>
-        </div>
+        {inHeader && slot ? createPortal(toolbar, slot) : toolbar}
 
+        {(!inHeader || filtersOpen) && (
         <LibraryFilters
           state={state}
           categories={categories}
@@ -295,6 +333,7 @@ export function LibraryPage() {
           onClearAll={clearFilters}
           canClear={criteria}
         />
+        )}
 
         {actionError && (
           <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">
@@ -321,7 +360,7 @@ export function LibraryPage() {
           </div>
         )}
 
-        <div aria-busy={loading} className="lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pb-2 lg:pt-1 lg:[scrollbar-width:thin]">
+        <div aria-busy={loading} className="lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:-mt-1 lg:pb-2 lg:pt-1 lg:[scrollbar-width:thin]">
           {error ? (
             <div role="alert" className="flex flex-col items-start gap-3 rounded-[22px] border border-border bg-surface p-5 shadow-card">
               <p className="text-sm text-bad">{error}</p>
@@ -331,9 +370,9 @@ export function LibraryPage() {
             </div>
           ) : loading && files.length === 0 ? (
             view === "grid" ? (
-              <ul className="flex flex-wrap gap-4" aria-label="Chargement">
+              <ul style={{ "--cols": columns } as CSSProperties} className="flex flex-wrap gap-4 lg:grid lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" aria-label="Chargement">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <li key={i} className="h-[214px] max-w-[290px] flex-[1_1_calc(50%-8px)] animate-pulse sm:flex-[1_1_200px] rounded-[20px] border border-border bg-surface" />
+                  <li key={i} className="h-[214px] max-w-[290px] flex-[1_1_calc(50%-8px)] animate-pulse sm:flex-[1_1_200px] lg:max-w-none rounded-[20px] border border-border bg-surface" />
                 ))}
               </ul>
             ) : (
@@ -365,9 +404,9 @@ export function LibraryPage() {
           ) : (
             <>
               {view === "grid" ? (
-                <ul className={`flex flex-wrap gap-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
+                <ul style={{ "--cols": columns } as CSSProperties} className={`rise flex flex-wrap ${columns >= 5 ? "gap-3" : "gap-4"} transition-opacity lg:grid lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] ${loading ? "opacity-60" : ""}`}>
                   {files.map((f) => (
-                    <FileCard key={f.id} file={f} onError={setActionError} explorer={canEdit ? explorerFor(f) : undefined} />
+                    <FileCard key={f.id} file={f} columns={desktop ? columns : undefined} onError={setActionError} explorer={canEdit ? explorerFor(f) : undefined} />
                   ))}
                 </ul>
               ) : (

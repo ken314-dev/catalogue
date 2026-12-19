@@ -10,7 +10,7 @@ const MAX_PAGE_WIDTH = 900;
 // Lecteur PDF : pdf.js dessine une page à la fois dans un canvas. Les octets viennent de l'API (route authentifiée),
 // donc rien à configurer côté stockage. Barre du haut : page précédente / suivante et plein écran (flèches du clavier aussi).
 // `loadBytes` : autre façon de récupérer le fichier (page de partage publique, sans compte) ; par défaut, la route authentifiée.
-export function PdfViewer({ fileId, title, onPages, onFirstPage, loadBytes }: { fileId: string; title: string; onPages: (count: number) => void; onFirstPage?: (canvas: HTMLCanvasElement) => void; loadBytes?: () => Promise<ArrayBuffer> }) {
+export function PdfViewer({ fileId, title, onPages, onFirstPage, loadBytes, initialPage }: { fileId: string; title: string; onPages: (count: number) => void; onFirstPage?: (canvas: HTMLCanvasElement) => void; loadBytes?: () => Promise<ArrayBuffer>; initialPage?: number }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -24,6 +24,8 @@ export function PdfViewer({ fileId, title, onPages, onFirstPage, loadBytes }: { 
   onPagesRef.current = onPages;
   const onFirstPageRef = useRef(onFirstPage);
   onFirstPageRef.current = onFirstPage;
+  const initialPageRef = useRef(initialPage);
+  initialPageRef.current = initialPage;
   const loadBytesRef = useRef(loadBytes);
   loadBytesRef.current = loadBytes;
   const pages = doc?.numPages ?? 0;
@@ -41,6 +43,9 @@ export function PdfViewer({ fileId, title, onPages, onFirstPage, loadBytes }: { 
         task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
         const loaded = await task.promise;
         if (cancelled) return void task.destroy();
+        // Ouverture à une page précise (résultat de recherche) ; hors du document, on reste sur la première.
+        const wanted = Math.floor(initialPageRef.current ?? 1);
+        setPage(wanted >= 1 && wanted <= loaded.numPages ? wanted : 1);
         setDoc(loaded);
         onPagesRef.current(loaded.numPages);
       } catch (err) {

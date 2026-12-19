@@ -9,13 +9,13 @@ const TABS: { value: KindParam | null; label: string; count: keyof KindCounts }[
 ];
 
 // Onglets « Tous, Documents, Audios, Photos » avec le nombre de fichiers de chacun (selon les autres critères en cours).
-export function KindTabs({ value, counts, onChange }: { value: KindParam | null; counts: KindCounts | null; onChange: (kind: KindParam | null) => void }) {
+export function KindTabs({ value, counts, onChange, compact = false }: { value: KindParam | null; counts: KindCounts | null; onChange: (kind: KindParam | null) => void; compact?: boolean }) {
   return (
-    <div role="group" aria-label="Filtrer par type" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Filtrer par type" className={`flex flex-wrap ${compact ? "gap-1.5" : "gap-2"}`}>
       {TABS.map((t) => {
         const on = value === t.value;
         return (
-          <button key={t.label} type="button" aria-pressed={on} onClick={() => onChange(t.value)} className={`rounded-full border px-4 py-[9px] text-sm font-semibold transition-colors ${on ? "border-text bg-text text-bg" : "border-border bg-surface text-muted hover:border-muted hover:text-text"}`}>
+          <button key={t.label} type="button" aria-pressed={on} onClick={() => onChange(t.value)} className={`rounded-full border ${compact ? "px-3 py-[7px] text-[13px]" : "px-4 py-[9px] text-sm"} font-semibold transition-colors ${on ? "border-text bg-text text-bg" : "border-border bg-surface text-muted hover:border-muted hover:text-text"}`}>
             {t.label}
             {counts && <span className="ml-1.5 font-medium opacity-80">{counts[t.count]}</span>}
           </button>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { AmbientBackground } from "../../core/theme/AmbientBackground";
 import { Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { motion } from "motion/react";
@@ -37,7 +38,7 @@ export function LoginPage() {
 
   return (
     <>
-      <div className="ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+      <AmbientBackground />
       <div className="relative z-10 grid min-h-dvh grid-cols-[minmax(0,1fr)] gap-5 p-4 lg:grid-cols-[1.1fr_1fr] lg:p-5">
         <BrandPanel />
 

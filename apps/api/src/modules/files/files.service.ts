@@ -20,6 +20,8 @@ export type FileRecord = {
   uploadedBy: string | null;
   uploadedByName: string | null; // nom de la personne qui a ajouté le fichier
   favorite: boolean; // dans les favoris de la personne qui consulte
+  confidential: boolean; // jamais envoyé à une IA externe : par le fichier lui-même ou par sa catégorie
+  confidentialSelf: boolean; // réglage du fichier seul (sans sa catégorie)
   thumbUrl: string | null; // chemin signé de la miniature (valable environ une heure), ou null s'il n'y en a pas
   createdAt: string;
 };
@@ -44,6 +46,7 @@ export type FileFilters = {
   from?: string; // AAAA-MM-JJ, sur la date du document (à défaut, la date d'ajout)
   to?: string;
   favorite?: boolean; // seulement les favoris de la personne qui consulte
+  ids?: string[]; // seulement ces fichiers (usage interne : la page Recherche relit les fiches des résultats)
 };
 export type FileSort = "recent" | "title" | "date";
 
@@ -79,6 +82,8 @@ type Row = {
   uploaded_by: string | null;
   uploaded_by_name: string | null;
   favorite: boolean;
+  confidential: boolean;
+  confidential_self: boolean;
   has_thumb: boolean;
   created_at: Date | string;
 };
@@ -99,6 +104,8 @@ const toRecord = (r: Row): FileRecord => ({
   uploadedBy: r.uploaded_by,
   uploadedByName: r.uploaded_by_name,
   favorite: r.favorite,
+  confidential: r.confidential,
+  confidentialSelf: r.confidential_self,
   thumbUrl: r.has_thumb ? thumbPath(r.id) : null,
   createdAt: new Date(r.created_at).toISOString(),
 });
@@ -122,6 +129,7 @@ async function selectFiles(sql: SQL, opts: { id?: string; userId?: string; limit
   const common = sql`
     f.deleted_at is null
       and (${id}::uuid is null or f.id = ${id}::uuid)
+      and (${f.ids ? JSON.stringify(f.ids) : null}::text is null or f.id in (select jsonb_array_elements_text(${f.ids ? JSON.stringify(f.ids) : null}::text::jsonb)::uuid))
       and (${f.favorite ? true : false}::boolean = false or exists (select 1 from favorites fv where fv.file_id = f.id and fv.user_id = ${userId}::uuid))
       and (${f.categoryId ?? null}::uuid is null or f.category_id = ${f.categoryId ?? null}::uuid)
       and (${f.eventId ?? null}::uuid is null or f.event_id = ${f.eventId ?? null}::uuid)
@@ -137,11 +145,13 @@ async function selectFiles(sql: SQL, opts: { id?: string; userId?: string; limit
            or f.meta_tsv @@ websearch_to_tsquery('public.fr_unaccent'::regconfig, ${q}::text)
            or lower(public.f_unaccent(f.title)) like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
            or e.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
+           or lower(public.f_unaccent(c.name)) like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'
            or exists (select 1 from file_themes ft join themes t on t.id = ft.theme_id
                       where ft.file_id = f.id and t.name_norm like '%' || lower(public.f_unaccent(${q ? likeEscape(q) : null}::text)) || '%'))`;
   const rows = await sql`
     select f.id, f.title, f.description, f.kind, f.mime_type, f.size_bytes, f.original_name, f.doc_date::text as doc_date, f.created_at, f.uploaded_by, (select u.name from users u where u.id = f.uploaded_by) as uploaded_by_name,
            exists (select 1 from favorites fv where fv.file_id = f.id and fv.user_id = ${userId}::uuid) as favorite, (f.thumb_key is not null) as has_thumb,
+           (f.confidential or coalesce(c.confidential, false)) as confidential, f.confidential as confidential_self,
            f.folder_id, fo.name as folder_name,
            f.category_id, c.name as category_name, c.color as category_color,
            f.event_id, e.name as event_name, e.event_date::text as event_date,
@@ -163,7 +173,7 @@ async function selectFiles(sql: SQL, opts: { id?: string; userId?: string; limit
   if (opts.withCounts) {
     const perKind = (await sql`
       select f.kind::text as kind, count(*)::int as n
-      from files f left join events e on e.id = f.event_id
+      from files f left join events e on e.id = f.event_id left join categories c on c.id = f.category_id
       where ${common}
       group by f.kind`) as { kind: string; n: number }[];
     const n = (kind: string) => perKind.find((r) => r.kind === kind)?.n ?? 0;
@@ -247,6 +257,15 @@ export async function createFile(input: { file: File; thumbnail?: File | null; t
 export async function listFiles(opts: { userId: string; limit: number; offset: number; filters: FileFilters; sort: FileSort }): Promise<{ files: FileRecord[]; total: number; counts: KindCounts }> {
   const r = await selectFiles(getDb(), { ...opts, withCounts: true });
   return { files: r.files, total: r.total, counts: r.counts as KindCounts };
+}
+
+// Plusieurs fichiers d'un coup (hors corbeille), dans l'ordre demandé.
+export async function getFilesByIds(ids: string[], userId: string): Promise<FileRecord[]> {
+  const valid = ids.filter((i) => UUID.test(i));
+  if (valid.length === 0) return [];
+  const { files } = await selectFiles(getDb(), { userId, limit: valid.length, filters: { ids: valid } });
+  const byId = new Map(files.map((f) => [f.id, f]));
+  return valid.map((i) => byId.get(i)).filter((f): f is FileRecord => !!f);
 }
 
 // Un seul fichier (hors corbeille), ou undefined.

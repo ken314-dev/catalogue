@@ -53,7 +53,7 @@ export function FavoritesPage() {
           {actionError}
         </p>
       )}
-      <ul className="flex flex-wrap gap-4">
+      <ul className="rise flex flex-wrap gap-4">
         {files.map((f) => (
           <FileCard key={f.id} file={f} onError={setActionError} />
         ))}

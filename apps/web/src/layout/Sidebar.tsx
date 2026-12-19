@@ -20,10 +20,10 @@ export function Sidebar() {
       </div>
 
       <div className="flex shrink-0 flex-col items-center gap-1 pb-1 pt-2">
-        <div className="hidden [@media(min-height:700px)]:block">
+        <div className="hidden [@media(min-height:900px)]:block">
           <AvatarRing initial={initial} size={76} />
         </div>
-        <div className="[@media(min-height:700px)]:hidden">
+        <div className="[@media(min-height:900px)]:hidden">
           <AvatarRing initial={initial} size={48} />
         </div>
         <p className="mt-2 max-w-full truncate text-lg font-bold">{user.name}</p>

@@ -14,4 +14,17 @@ export const env = {
   S3_REGION: process.env.S3_REGION ?? "auto",
   // Taille maximale d'un fichier envoyé, en méga-octets.
   MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB ?? 50),
+  // Recherche par le sens : fournisseur des embeddings. "local" (modèle gratuit sur ce serveur, par défaut), "cloudflare", "gemini" ou "none" (mots-clés seulement).
+  EMBEDDING_PROVIDER: (process.env.EMBEDDING_PROVIDER ?? "local").toLowerCase(),
+  // Dossier où le modèle local est téléchargé une fois. Par défaut : dans node_modules (ignoré par Git).
+  EMBEDDING_CACHE_DIR: process.env.EMBEDDING_CACHE_DIR,
+  // Dossier du modèle local téléchargé à la main (par défaut apps/api/models).
+  EMBEDDING_MODEL_DIR: process.env.EMBEDDING_MODEL_DIR,
+  // Seulement pour le fournisseur "cloudflare".
+  CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+  CLOUDFLARE_AI_TOKEN: process.env.CLOUDFLARE_AI_TOKEN,
+  // Seulement pour le fournisseur "gemini".
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  // Modèle Gemini qui rédige les explications des résultats (étape 11b). Change-le ici si Google retire celui-ci.
+  GEMINI_MODEL: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
 };

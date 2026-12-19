@@ -36,7 +36,7 @@ async function checkFolder(folderId: string | null): Promise<void> {
 }
 
 export const MAX_THEMES = 10;
-const EDITABLE = ["title", "folderId", "description", "categoryId", "eventId", "themeIds", "docDate"] as const;
+const EDITABLE = ["title", "folderId", "description", "categoryId", "eventId", "themeIds", "docDate", "confidential"] as const;
 
 // Modifie un fichier : titre, dossier (null : sans dossier), description, catégorie, événement, thèmes, date du document.
 // Seuls les champs présents dans `patch` changent ; un champ présent avec null (ou "") se vide quand c'est permis (tout sauf le titre et la catégorie).
@@ -84,6 +84,12 @@ export async function updateFile(id: string, patch: Record<string, unknown>, act
     if (docDate && !isValidDate(docDate)) throw new FileError(400, "La date du document n'est pas valide.");
     extra.docDate = docDate;
   }
+  let confidential: boolean | undefined;
+  if (has("confidential")) {
+    if (typeof patch.confidential !== "boolean") throw new FileError(400, "Le réglage « confidentiel » n'est pas valide.");
+    confidential = patch.confidential;
+    extra.confidential = confidential;
+  }
   let themeIds: string[] | undefined;
   if (has("themeIds")) {
     if (!Array.isArray(patch.themeIds) || patch.themeIds.some((x) => typeof x !== "string")) throw new FileError(400, "La liste des thèmes n'est pas valide.");
@@ -98,6 +104,7 @@ export async function updateFile(id: string, patch: Record<string, unknown>, act
     if (description !== undefined) await tx`update files set description = ${description} where id = ${id}::uuid`;
     if (categoryId !== undefined) await tx`update files set category_id = ${categoryId}::uuid where id = ${id}::uuid`;
     if (eventId !== undefined) await tx`update files set event_id = ${eventId}::uuid where id = ${id}::uuid`;
+    if (confidential !== undefined) await tx`update files set confidential = ${confidential} where id = ${id}::uuid`;
     if (docDate !== undefined) await tx`update files set doc_date = ${docDate}::date where id = ${id}::uuid`;
     if (themeIds !== undefined) {
       await tx`delete from file_themes where file_id = ${id}::uuid`;

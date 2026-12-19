@@ -1,10 +1,12 @@
+import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
 
 // Case ronde de sélection d'un fichier. Visible au survol (toujours sur écran tactile), et dès que des fichiers sont sélectionnés.
-export function SelectBox({ checked, visible, label, onToggle, className = "" }: { checked: boolean; visible: boolean; label: string; onToggle: () => void; className?: string }) {
+export function SelectBox({ checked, visible, label, onToggle, className = "", style }: { checked: boolean; visible: boolean; label: string; onToggle: () => void; className?: string; style?: CSSProperties }) {
   return (
     <button
       type="button"
+      style={style}
       role="checkbox"
       aria-checked={checked}
       aria-label={label}

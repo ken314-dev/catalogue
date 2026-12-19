@@ -56,7 +56,7 @@ export function ThumbnailsSection() {
         {running && (
           <div className="flex flex-col gap-2" role="status" aria-live="polite">
             <div className="h-2.5 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progression">
-              <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #e8397f, #b3125f)" }} />
+              <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${pct}%`, background: "linear-gradient(90deg, var(--btn-a), var(--btn-b))" }} />
             </div>
             <p className="truncate text-[13px] text-muted">
               {run.done + run.failed} sur {run.total} : {run.current}

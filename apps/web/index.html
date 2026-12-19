@@ -9,13 +9,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
-      // Applique le thème avant l'affichage pour éviter un flash.
+      // Applique le thème et le réglage d'animation avant l'affichage pour éviter un flash.
       try {
+        var themes = ["dark", "light", "neon", "aurora", "ember", "ocean"];
+        var bars = { dark: "#0B0B0F", light: "#F1F1F6", neon: "#07040F", aurora: "#060D12", ember: "#0F0806", ocean: "#050C18" };
         var t = localStorage.getItem("theme");
-        if (t !== "light" && t !== "dark") {
+        if (themes.indexOf(t) < 0) {
           t = "dark"; // sombre par défaut, quel que soit le réglage du navigateur
         }
         document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.setAttribute("data-motion", localStorage.getItem("motion") === "reduced" ? "reduced" : "auto");
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", bars[t]);
       } catch (e) {}
     </script>
   </head>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, FileText, Loader2, Type } from "lucide-react";
+import { CalendarDays, FileText, Loader2, ShieldAlert, Type } from "lucide-react";
 import { ApiError } from "../../core/api";
 import { Button } from "../../core/ui/Button";
 import { Dialog } from "../../core/ui/Dialog";
@@ -18,6 +18,7 @@ export function EditFileDialog({ file, open, onClose, onSaved }: { file: FileRec
   const [docDate, setDocDate] = useState("");
   const [description, setDescription] = useState("");
   const [themes, setThemes] = useState<Theme[]>([]);
+  const [confidential, setConfidential] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export function EditFileDialog({ file, open, onClose, onSaved }: { file: FileRec
     setDocDate(file.docDate ?? "");
     setDescription(file.description ?? "");
     setThemes(file.themes.map((t) => ({ ...t, uses: 0 })));
+    setConfidential(file.confidentialSelf);
     setBusy(false);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,6 +51,7 @@ export function EditFileDialog({ file, open, onClose, onSaved }: { file: FileRec
     if (description.trim() !== (file.description ?? "")) patch.description = description.trim() || null;
     const ids = themes.map((t) => t.id);
     if (ids.length !== file.themes.length || ids.some((id) => !file.themes.some((t) => t.id === id))) patch.themeIds = ids;
+    if (confidential !== file.confidentialSelf) patch.confidential = confidential;
     if (Object.keys(patch).length === 0) return onClose();
 
     setBusy(true);
@@ -104,6 +107,16 @@ export function EditFileDialog({ file, open, onClose, onSaved }: { file: FileRec
           </div>
         </div>
         <ThemePicker selected={themes} onChange={setThemes} contextText={`${title} ${description}`} disabled={busy} />
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface2 px-4 py-3">
+          <input type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} disabled={busy} className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+          <span className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldAlert size={16} strokeWidth={1.75} aria-hidden="true" />
+              Confidentiel : ne jamais envoyer à une IA externe
+            </span>
+            <span className="text-[13px] text-muted">Bloque le bouton « Explication par Gemini » pour ce fichier. {file.confidential && !file.confidentialSelf ? "Sa catégorie est déjà confidentielle : il reste bloqué même sans cette case." : ""}</span>
+          </span>
+        </label>
         {error && (
           <p role="alert" className="text-sm text-bad">
             {error}

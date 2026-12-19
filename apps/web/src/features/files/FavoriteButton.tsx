@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Star } from "lucide-react";
 import { setFavorite } from "./filesApi";
 import { useNotifyFilesChanged } from "./UploadDialogProvider";
@@ -30,9 +30,9 @@ export function useFavorite(file: { id: string; favorite: boolean } | null, onEr
 }
 
 // L'étoile : pleine (couleur d'accent) quand le fichier est en favori.
-export function FavoriteButton({ favorite, onToggle, title, className = "" }: { favorite: boolean; onToggle: () => void; title: string; className?: string }) {
+export function FavoriteButton({ favorite, onToggle, title, className = "", style }: { favorite: boolean; onToggle: () => void; title: string; className?: string; style?: CSSProperties }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={favorite} aria-label={favorite ? `Retirer ${title} des favoris` : `Ajouter ${title} aux favoris`} className={`flex items-center justify-center rounded-full transition-colors ${className}`}>
+    <button type="button" style={style} onClick={onToggle} aria-pressed={favorite} aria-label={favorite ? `Retirer ${title} des favoris` : `Ajouter ${title} aux favoris`} className={`flex items-center justify-center rounded-full transition-colors ${className}`}>
       <Star size={16} strokeWidth={1.75} aria-hidden="true" className={favorite ? "fill-accent text-accent" : "text-muted"} />
     </button>
   );

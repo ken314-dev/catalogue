@@ -34,6 +34,10 @@ function describe(e: ActivityEntry): string {
     case "user_update": return `a modifié le compte ${text(d.email)}${Array.isArray(d.changes) ? ` (${d.changes.map((c) => describeChange(String(c))).join(", ")})` : ""}`;
     case "category_create": return `a créé la catégorie « ${text(d.name)} »`;
     case "category_update": return `a modifié la catégorie « ${text(d.from)} »${d.to && d.to !== d.from ? ` (devenue « ${text(d.to)} »)` : ""}`;
+    case "category_confidential": return `a rendu la catégorie « ${text(d.name)} » ${d.confidential ? "confidentielle" : "non confidentielle"}`;
+    case "ai_enable": return "a activé l'explication par Gemini";
+    case "ai_disable": return "a désactivé l'explication par Gemini";
+    case "ai_explain": return `a envoyé des extraits à Gemini (IA de Google) pour expliquer un résultat de recherche${d.question ? ` : « ${text(d.question)} »` : ""}, document`;
     case "category_delete": return `a supprimé la catégorie « ${text(d.name)} »`;
     case "theme_update": return `a renommé le thème « ${text(d.from)} » en « ${text(d.to)} »`;
     case "theme_merge": return `a fusionné le thème « ${text(d.from)} » dans « ${text(d.into)} »`;

@@ -19,6 +19,8 @@ export type FileRecord = {
   uploadedBy: string | null; // qui a ajouté le fichier (le contributeur ne gère que les siens)
   uploadedByName: string | null;
   favorite: boolean; // dans MES favoris
+  confidential: boolean; // jamais envoyé à une IA externe (par le fichier ou par sa catégorie)
+  confidentialSelf: boolean; // réglage du fichier seul
   thumbUrl: string | null; // chemin signé de la miniature (à placer derrière l'adresse de l'API), ou null
   createdAt: string;
 };

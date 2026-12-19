@@ -7,6 +7,9 @@ import { catalogRoutes } from "./modules/catalog";
 import { filesRoutes, thumbRoutes, trashRoutes } from "./modules/files";
 import { foldersRoutes } from "./modules/folders";
 import { healthRoutes } from "./modules/health";
+import { indexingRoutes, searchRoutes } from "./modules/indexing";
+import { explainRoutes } from "./modules/explain";
+import { savedSearchRoutes } from "./modules/saved-searches";
 import { publicShareRoutes, sharesRoutes } from "./modules/shares";
 
 // Assemblage des modules : une ligne `app.route` par module.
@@ -24,3 +27,7 @@ app.route("/thumbs", thumbRoutes);
 app.route("/shares", sharesRoutes);
 app.route("/share", publicShareRoutes);
 app.route("/admin", adminRoutes);
+app.route("/indexing", indexingRoutes);
+app.route("/search", searchRoutes);
+app.route("/saved-searches", savedSearchRoutes);
+app.route("/explain", explainRoutes);

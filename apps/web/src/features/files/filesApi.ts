@@ -59,7 +59,7 @@ export const getStats = () => apiGet<HomeStats>("/files/stats");
 
 // Ce qu'on peut changer sur la fiche d'un fichier : seuls les champs présents sont modifiés.
 // folderId, eventId, docDate et description acceptent null (ou "" pour la description) pour être vidés ; themeIds remplace la liste.
-export type FilePatch = { title?: string; folderId?: string | null; description?: string | null; categoryId?: string; eventId?: string | null; themeIds?: string[]; docDate?: string | null };
+export type FilePatch = { title?: string; folderId?: string | null; description?: string | null; categoryId?: string; eventId?: string | null; themeIds?: string[]; docDate?: string | null; confidential?: boolean };
 
 // Modifie la fiche d'un fichier (nom, dossier, catégorie, thèmes, événement, date, description).
 export const updateFile = async (id: string, patch: FilePatch) => (await apiPatch<{ file: FileRecord }>(`/files/${id}`, patch)).file;

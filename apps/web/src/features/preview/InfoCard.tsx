@@ -46,6 +46,7 @@ export function InfoCard({ file, folderPath, pages, canEdit, onEdit }: { file: F
         <Field label="Dossier">{folderPath || (file.folder ? file.folder.name : <span className="font-normal text-faint">Aucun dossier</span>)}</Field>
         <Field label="Type">{type}</Field>
         <Field label="Taille">{formatSize(file.sizeBytes)}</Field>
+        {file.confidential && <Field label="Confidentialité">Confidentiel : jamais envoyé à une IA externe{file.confidentialSelf ? "" : " (par sa catégorie)"}</Field>}
         <Field label="Ajouté par">{file.uploadedByName ?? none}</Field>
         {file.description && <Field label="Description">{<span className="whitespace-pre-line font-normal leading-relaxed">{file.description}</span>}</Field>}
       </dl>

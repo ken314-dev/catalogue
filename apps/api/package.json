@@ -12,7 +12,10 @@
     "secret": "bun scripts/gen-secret.ts"
   },
   "dependencies": {
-    "hono": "^4.13.19"
+    "@huggingface/transformers": "^4.3.2",
+    "fflate": "^0.8.4",
+    "hono": "^4.13.19",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

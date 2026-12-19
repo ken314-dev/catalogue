@@ -4,6 +4,7 @@ import { env } from "../../core/env";
 import { StorageNotConfiguredError } from "../../core/storage";
 import { requireAuth, requireRole } from "../auth";
 import { isValidDate } from "../catalog";
+import { scheduleIndexing } from "../indexing";
 import type { AuthEnv } from "../auth/auth.middleware";
 import { createFile, createFileUrl, FileError, getFile, listFiles, readFileContent, setFavorite, MAX_THEMES_PER_FILE, type FileFilters, type FileMetadata, type FileSort } from "./files.service";
 import { bulkFiles, trashFile, updateFile } from "./files.manage";
@@ -67,6 +68,8 @@ filesRoutes.post("/", requireRole("admin", "contributor"), async (c) => {
   const meta = readMetadata(form);
   const thumbnail = form?.thumbnail instanceof File ? form.thumbnail : null;
   const record = await createFile({ file, thumbnail, title, description, meta, userId: c.get("user").id, maxBytes });
+  // Le texte du document est lu en arrière-plan : la réponse n'attend pas.
+  if (record.kind === "document") scheduleIndexing(record.id);
   return c.json({ file: record }, 201);
 });
 

@@ -12,10 +12,10 @@ export function BrandPanel() {
   return (
     <div
       className="relative hidden flex-col justify-between overflow-hidden rounded-3xl p-10 text-white lg:flex"
-      style={{ background: "linear-gradient(150deg, #b3125f 0%, #6a1b6e 55%, #2a1647 100%)" }}
+      style={{ background: "var(--brand)" }}
     >
-      <span className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-3xl" style={{ background: "#ff9a5c" }} aria-hidden="true" />
-      <span className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full opacity-30 blur-3xl" style={{ background: "#6ba8ff" }} aria-hidden="true" />
+      <span className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-3xl" style={{ background: "var(--brand-glow-a)" }} aria-hidden="true" />
+      <span className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full opacity-30 blur-3xl" style={{ background: "var(--brand-glow-b)" }} aria-hidden="true" />
       <div className="relative [&_span]:text-white [&_span_span]:text-white">
         <Logo />
       </div>

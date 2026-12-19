@@ -1,7 +1,9 @@
 import { useSearchParams } from "react-router-dom";
 import { ApiStatus, DbStatus, StorageStatus } from "../health";
+import { AssistantSection } from "./AssistantSection";
 import { ActivitySection } from "./ActivitySection";
 import { CategoriesSection } from "./CategoriesSection";
+import { IndexationSection } from "./IndexationSection";
 import { EventsSection, ThemesSection } from "./NamedSection";
 import { ThumbnailsSection } from "./ThumbnailsSection";
 import { UsersSection } from "./UsersSection";
@@ -11,6 +13,8 @@ const SECTIONS = [
   { id: "categories", label: "Catégories", view: CategoriesSection },
   { id: "themes", label: "Thèmes", view: ThemesSection },
   { id: "evenements", label: "Événements", view: EventsSection },
+  { id: "indexation", label: "Indexation", view: IndexationSection },
+  { id: "assistant", label: "Assistant IA", view: AssistantSection },
   { id: "miniatures", label: "Miniatures", view: ThumbnailsSection },
   { id: "journal", label: "Journal", view: ActivitySection },
   { id: "systeme", label: "Système", view: SystemSection },

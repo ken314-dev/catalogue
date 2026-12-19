@@ -4,7 +4,8 @@ import { requireAuth, requireRole } from "../auth";
 import type { AuthEnv } from "../auth/auth.middleware";
 import { listActivity, listMissingThumbnails } from "./admin.activity";
 import { createCategory, deleteCategory, deleteEvent, deleteTheme, listCategories, listEvents, listThemes, mergeEvent, mergeTheme, renameTheme, updateCategory, updateEvent } from "./admin.catalog";
-import { AdminError } from "./admin.shared";
+import { aiAdminState, setGeminiEnabled } from "../explain";
+import { AdminError, logAdmin } from "./admin.shared";
 import { createUser, listUsers, updateUser } from "./admin.users";
 
 // Tout ce qui est sous /admin est réservé aux administrateurs.
@@ -25,6 +26,16 @@ const actor = (c: { get: (k: "user") => { id: string } }) => ({ id: c.get("user"
 adminRoutes.get("/users", async (c) => c.json({ users: await listUsers() }));
 adminRoutes.post("/users", async (c) => c.json({ user: await createUser(await json(c), actor(c)) }, 201));
 adminRoutes.patch("/users/:id", async (c) => c.json({ user: await updateUser(c.req.param("id"), await json(c), actor(c)) }));
+
+// Assistant IA : interrupteur de l'explication par Gemini (éteint par défaut) et chiffres d'usage
+adminRoutes.get("/ai", async (c) => c.json({ ai: await aiAdminState() }));
+adminRoutes.put("/ai", async (c) => {
+  const b = (await json(c)) as { enabled?: unknown } | null;
+  if (typeof b?.enabled !== "boolean") throw new AdminError(400, "Indique si l'explication par Gemini doit être activée ou non.");
+  await setGeminiEnabled(b.enabled, c.get("user").id);
+  await logAdmin(actor(c), b.enabled ? "ai_enable" : "ai_disable", { provider: "gemini" });
+  return c.json({ ai: await aiAdminState() });
+});
 
 // Catégories
 adminRoutes.get("/categories", async (c) => c.json({ categories: await listCategories() }));
